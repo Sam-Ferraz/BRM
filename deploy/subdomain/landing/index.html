@@ -11,564 +11,629 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
-      --brand: #061e24;          /* verde escuro BRM — fundo */
-      --brand-mid: #0c343d;      /* verde medio */
-      --brand-glow: #1a5f70;     /* verde glow */
-      --accent: #10b981;         /* verde neon — acento */
-      --accent-cyan: #22d3ee;    /* ciano suporte */
-      --text: #e6f4f1;           /* branco esverdeado */
-      --text-dim: #9fb8c4;       /* cinza esverdeado */
-      --border: rgba(255,255,255,0.08);
+      --brand: #061e24;
+      --brand-mid: #0c343d;
+      --brand-glow: #1a5f70;
+      --accent: #10b981;
+      --accent-cyan: #22d3ee;
+      --sky-top: #7ec8d9;
+      --sky-mid: #4fa5bf;
+      --sea: #0a1f2e;
+      --text: #0a1a1f;
+      --text-light: #e6f4f1;
+      --text-dim: #6a7c87;
     }
     html, body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
       background: var(--brand);
-      color: var(--text);
-      line-height: 1.5;
+      color: var(--text-light);
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
       min-height: 100vh;
     }
 
     /* ======================================================================
-       EFEITO DE FUNDO: cosmos dinamico — camadas de gradiente radial que
-       se movem lentamente, cria sensacao de profundidade e movimento sem
-       ser invasivo.
+       SCENE: o palco onde o cenario (ceu, mar, predios) e o elevador vivem.
+       O cenario e maior que a viewport pra permitir "subida" — a cada nivel,
+       aplicamos translateY pra revelar camadas mais altas.
        ====================================================================== */
-    .cosmos {
-      position: fixed; inset: 0; z-index: 0;
-      background:
-        radial-gradient(ellipse at 20% 30%, rgba(16,185,129,0.12) 0%, transparent 50%),
-        radial-gradient(ellipse at 80% 70%, rgba(34,211,238,0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 50% 50%, rgba(26,95,112,0.15) 0%, transparent 60%),
-        var(--brand);
-      animation: cosmos-shift 20s ease-in-out infinite;
-    }
-    @keyframes cosmos-shift {
-      0%, 100% { background-position: 0% 0%, 100% 100%, 50% 50%, 0 0; }
-      50%      { background-position: 10% -10%, 90% 110%, 60% 40%, 0 0; }
+    .scene {
+      position: fixed; inset: 0;
+      overflow: hidden;
+      z-index: 0;
     }
 
-    /* ======================================================================
-       STAGE: container principal que troca entre hero/wizard/resultado
-       ====================================================================== */
-    .stage {
-      position: relative; z-index: 1;
-      min-height: 100vh;
-      display: flex; align-items: center; justify-content: center;
-      padding: 40px 24px;
-    }
-    .stage-view {
-      display: none;
-      width: 100%;
-      animation: view-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1);
-    }
-    .stage-view.active { display: block; }
-    @keyframes view-in {
-      from { opacity: 0; transform: translateY(20px) scale(0.98); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    /* ======================================================================
-       VIEW 1 — HERO com cerebro central
-       ====================================================================== */
-    .hero {
-      text-align: center;
-      display: flex; flex-direction: column; align-items: center;
-    }
-
-    /* "Cerebro" = varias camadas circulares sobrepostas com glow + animacoes
-       diferentes de rotacao/respiracao — passa sensacao organica. */
-    .brain {
-      position: relative;
-      width: min(85vw, 560px);
-      height: min(85vw, 560px);
-      display: flex; align-items: center; justify-content: center;
-    }
-
-    /* Anel orbital externo — gira lentamente, cria referencia visual */
-    .brain::before {
-      content: '';
-      position: absolute; inset: 0;
-      border-radius: 50%;
-      border: 1px solid rgba(16,185,129,0.25);
-      box-shadow:
-        inset 0 0 60px rgba(16,185,129,0.1),
-        0 0 80px rgba(16,185,129,0.15);
-      animation: orbit 40s linear infinite;
-    }
-    @keyframes orbit { to { transform: rotate(360deg); } }
-
-    /* Segundo anel — gira em sentido contrario mais rapido */
-    .brain::after {
-      content: '';
-      position: absolute; inset: 8%;
-      border-radius: 50%;
-      border: 1px solid rgba(34,211,238,0.15);
-      box-shadow: 0 0 40px rgba(34,211,238,0.08);
-      animation: orbit 25s linear infinite reverse;
-    }
-
-    /* Nucleo com gradient que respira */
-    .brain-core {
-      position: relative;
-      width: 72%; height: 72%;
-      border-radius: 50%;
-      background:
-        radial-gradient(circle at 30% 30%, rgba(16,185,129,0.25) 0%, transparent 50%),
-        radial-gradient(circle at 70% 70%, rgba(34,211,238,0.18) 0%, transparent 50%),
-        radial-gradient(circle at 50% 50%, rgba(12,52,61,0.4) 0%, rgba(6,30,36,0.2) 70%);
-      box-shadow:
-        inset 0 0 80px rgba(16,185,129,0.15),
-        0 0 100px rgba(16,185,129,0.3),
-        0 0 40px rgba(34,211,238,0.2);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 48px 32px;
-      animation: breathe 6s ease-in-out infinite;
-    }
-    @keyframes breathe {
-      0%, 100% { transform: scale(1); box-shadow: inset 0 0 80px rgba(16,185,129,0.15), 0 0 100px rgba(16,185,129,0.3), 0 0 40px rgba(34,211,238,0.2); }
-      50%      { transform: scale(1.03); box-shadow: inset 0 0 100px rgba(16,185,129,0.25), 0 0 140px rgba(16,185,129,0.45), 0 0 60px rgba(34,211,238,0.3); }
-    }
-
-    /* Sinapses: pontinhos luminosos ao redor do nucleo pra densidade visual */
-    .synapse {
+    /* Ceu + mar — camada de fundo que se move quando o elevador sobe */
+    .skyline {
       position: absolute;
-      width: 4px; height: 4px;
-      background: var(--accent);
-      border-radius: 50%;
-      box-shadow: 0 0 12px var(--accent), 0 0 24px rgba(16,185,129,0.5);
-      animation: synapse-pulse 3s ease-in-out infinite;
-    }
-    .synapse:nth-child(1) { top: 12%; left: 20%; animation-delay: 0s; }
-    .synapse:nth-child(2) { top: 18%; right: 15%; animation-delay: 0.5s; background: var(--accent-cyan); box-shadow: 0 0 12px var(--accent-cyan), 0 0 24px rgba(34,211,238,0.5); }
-    .synapse:nth-child(3) { bottom: 18%; left: 12%; animation-delay: 1s; }
-    .synapse:nth-child(4) { bottom: 10%; right: 20%; animation-delay: 1.5s; background: var(--accent-cyan); box-shadow: 0 0 12px var(--accent-cyan), 0 0 24px rgba(34,211,238,0.5); }
-    .synapse:nth-child(5) { top: 50%; left: 5%; animation-delay: 2s; }
-    .synapse:nth-child(6) { top: 50%; right: 5%; animation-delay: 2.5s; }
-    @keyframes synapse-pulse {
-      0%, 100% { opacity: 0.3; transform: scale(1); }
-      50%      { opacity: 1; transform: scale(1.5); }
+      left: 0; right: 0;
+      /* Scene e 3x a viewport pra caber 3 niveis de subida */
+      top: -200vh;
+      height: 300vh;
+      transform: translateY(0);
+      transition: transform 1.8s cubic-bezier(0.65, 0.02, 0.35, 1);
+      background: linear-gradient(180deg,
+        var(--sky-top) 0%,
+        var(--sky-mid) 30%,
+        var(--brand-mid) 55%,
+        var(--brand) 70%,
+        var(--sea) 85%,
+        #050d13 100%
+      );
     }
 
-    /* Conteudo dentro do nucleo */
-    .brain-logo {
-      font-size: clamp(28px, 4vw, 42px);
-      font-weight: 900;
-      letter-spacing: 0.15em;
-      color: var(--text);
-      margin-bottom: 20px;
-      text-shadow: 0 0 20px rgba(16,185,129,0.5);
-      display: flex; align-items: center; gap: 12px;
+    /* Nuvens finas no ceu — so no topo (so veem depois de subir) */
+    .skyline::before {
+      content: '';
+      position: absolute;
+      top: 6%; left: 0; right: 0; height: 60px;
+      background:
+        radial-gradient(ellipse at 20% 50%, rgba(255,255,255,0.4) 0%, transparent 50%),
+        radial-gradient(ellipse at 60% 30%, rgba(255,255,255,0.3) 0%, transparent 50%),
+        radial-gradient(ellipse at 85% 60%, rgba(255,255,255,0.35) 0%, transparent 50%);
+      filter: blur(8px);
     }
-    .brain-logo .mark {
-      width: 48px; height: 48px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-cyan) 100%);
-      display: inline-flex; align-items: center; justify-content: center;
-      color: var(--brand); font-weight: 900; font-size: 24px;
-      box-shadow: 0 0 20px rgba(16,185,129,0.6);
+
+    /* Mar com reflexo sutil — na faixa 72-82% do skyline */
+    .skyline::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0;
+      top: 72%;
+      height: 10%;
+      background:
+        repeating-linear-gradient(90deg,
+          transparent 0px, transparent 20px,
+          rgba(255,255,255,0.03) 20px, rgba(255,255,255,0.03) 21px),
+        linear-gradient(180deg, rgba(126,200,217,0.1) 0%, transparent 100%);
+      opacity: 0.5;
     }
-    .brain-tagline {
-      font-size: clamp(14px, 1.8vw, 18px);
-      font-weight: 400;
-      color: var(--text-dim);
-      max-width: 340px;
-      line-height: 1.6;
-      margin-bottom: 32px;
+
+    /* Predios — SVG fica absolute dentro do skyline pra subir junto.
+       Varios blocos distribuidos pela altura: embaixo = predios gigantes
+       (quando estamos no terreo), no meio = predios medios, no alto =
+       so topo dos predios + mar visivel. */
+    .buildings {
+      position: absolute;
+      left: 0; right: 0;
+      bottom: 0;
+      width: 100%;
+      pointer-events: none;
     }
-    .brain-tagline strong { color: var(--text); font-weight: 600; }
-    .brain-cta {
-      background: transparent;
-      border: 1px solid rgba(16,185,129,0.4);
-      color: var(--text);
-      padding: 14px 20px;
-      border-radius: 999px;
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      display: inline-flex; align-items: center; gap: 10px;
-      transition: all 0.3s;
-      box-shadow: 0 0 20px rgba(16,185,129,0.2);
+
+    /* Horizonte final: silhueta de predios na linha do mar, varios tamanhos */
+    .buildings svg { width: 100%; height: auto; display: block; }
+
+    /* Frente — predios maiores, mais detalhados */
+    .buildings-near {
+      bottom: 0;
+      opacity: 0.9;
     }
-    .brain-cta:hover {
-      background: rgba(16,185,129,0.1);
-      border-color: var(--accent);
-      box-shadow: 0 0 40px rgba(16,185,129,0.4);
-      transform: translateY(-2px);
-    }
-    .brain-cta svg {
-      width: 18px; height: 18px;
-      stroke: var(--accent);
-      fill: none; stroke-width: 2;
-      animation: arrow-bounce 2s ease-in-out infinite;
-    }
-    @keyframes arrow-bounce {
-      0%, 100% { transform: translateY(0); }
-      50%      { transform: translateY(4px); }
+    /* Fundo — predios menores, mais transparentes, atmosfera */
+    .buildings-far {
+      bottom: 12vh;
+      opacity: 0.55;
+      filter: blur(0.4px);
     }
 
     /* ======================================================================
-       VIEW 2 — WIZARD
+       NIVEIS: cada clique no CTA sobe um nivel. Delta = 70vh.
+       nivel 0 = inicial (terreo), nivel 1 2 3.
        ====================================================================== */
-    .wizard {
-      max-width: 720px; margin: 0 auto; width: 100%;
-    }
-    .wizard-progress {
-      display: flex; gap: 8px; justify-content: center; margin-bottom: 40px;
-    }
-    .wizard-progress-dot {
-      width: 36px; height: 3px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 2px;
-      transition: background 0.3s;
-    }
-    .wizard-progress-dot.done { background: var(--accent); }
-    .wizard-progress-dot.current { background: var(--accent-cyan); box-shadow: 0 0 12px var(--accent-cyan); }
+    body[data-level="0"] .skyline { transform: translateY(0); }
+    body[data-level="1"] .skyline { transform: translateY(70vh); }
+    body[data-level="2"] .skyline { transform: translateY(140vh); }
+    body[data-level="3"] .skyline { transform: translateY(200vh); }
 
+    /* ======================================================================
+       ELEVADOR: caixa central fixa. O conteudo muda via views; o container
+       nao se move (quem se move e o cenario atras).
+       ====================================================================== */
+    .elevator {
+      position: relative; z-index: 2;
+      max-width: 480px;
+      margin: min(8vh, 60px) auto;
+      background: #ffffff;
+      color: var(--text);
+      border-radius: 20px;
+      box-shadow:
+        0 30px 80px rgba(0,0,0,0.4),
+        0 0 0 1px rgba(255,255,255,0.1),
+        inset 0 1px 0 rgba(255,255,255,0.8);
+      position: relative;
+      overflow: hidden;
+    }
+    /* Molduras laterais do elevador (sensacao de porta metalica) */
+    .elevator::before, .elevator::after {
+      content: '';
+      position: absolute; top: 0; bottom: 0; width: 6px;
+      background: linear-gradient(180deg, #d1d5db, #9ca3af);
+    }
+    .elevator::before { left: 0; }
+    .elevator::after  { right: 0; }
+
+    /* Indicador de andar no topo do elevador */
+    .floor-indicator {
+      display: flex; justify-content: center; align-items: center; gap: 12px;
+      padding: 10px 0;
+      background: #0a1a1f;
+      color: #ffffff;
+      font-family: 'Inter', monospace; font-weight: 700; font-size: 13px;
+      letter-spacing: 0.1em;
+    }
+    .floor-indicator .lights {
+      display: flex; gap: 6px;
+    }
+    .floor-indicator .light {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: rgba(255,255,255,0.15);
+      transition: all 0.3s;
+    }
+    .floor-indicator .light.active {
+      background: #10b981; box-shadow: 0 0 10px #10b981;
+    }
+
+    .elevator-body { padding: 36px 28px; }
+
+    /* Botao "Quero evolução" com seta ↑ — estilo de botao de elevador */
+    .btn-evolve {
+      width: 100%;
+      background: #0a1a1f;
+      color: #ffffff;
+      border: none; border-radius: 12px;
+      padding: 16px;
+      font-family: inherit; font-size: 15px; font-weight: 700;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      transition: all 0.2s;
+      position: relative;
+      box-shadow: 0 6px 16px rgba(10,26,31,0.3);
+    }
+    .btn-evolve:hover {
+      background: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(16,185,129,0.4);
+    }
+    .btn-evolve .arrow {
+      width: 0; height: 0;
+      border-left: 10px solid transparent;
+      border-right: 10px solid transparent;
+      border-bottom: 14px solid currentColor;
+      animation: arrow-nudge 2s ease-in-out infinite;
+    }
+    @keyframes arrow-nudge {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-4px); }
+    }
+
+    /* Logo central */
+    .brm-logo {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      margin: 36px 0 20px;
+    }
+    .brm-logo-mark {
+      width: 48px; height: 48px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-mid) 100%);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--accent); font-weight: 900; font-size: 24px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.15);
+    }
+    .brm-logo-text {
+      font-size: 32px; font-weight: 800; letter-spacing: 0.02em;
+      color: var(--brand);
+    }
+
+    /* Frase abaixo do logo */
+    .brm-tagline {
+      text-align: center;
+      font-size: 15px; font-weight: 400;
+      color: var(--text-dim);
+      line-height: 1.6;
+      margin-bottom: 8px;
+    }
+    .brm-tagline strong { color: var(--text); font-weight: 600; }
+
+    /* ======================================================================
+       VIEWS internos do elevador (hero / wizard / resultado)
+       ====================================================================== */
+    .view { display: none; animation: view-in 0.5s ease; }
+    .view.active { display: block; }
+    @keyframes view-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Wizard dentro do elevador */
+    .wizard-q-label {
+      text-align: center;
+      font-size: 11px; font-weight: 700;
+      color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase;
+      margin-bottom: 10px;
+    }
     .wizard-question {
       text-align: center;
-      font-size: clamp(22px, 3vw, 32px);
-      font-weight: 700;
-      line-height: 1.3;
-      letter-spacing: -0.01em;
-      color: var(--text);
-      margin-bottom: 12px;
+      font-size: 20px; font-weight: 700; color: var(--brand);
+      line-height: 1.35;
+      margin-bottom: 8px;
     }
     .wizard-help {
       text-align: center;
-      color: var(--text-dim);
-      font-size: 14px;
-      margin-bottom: 40px;
+      font-size: 13px; color: var(--text-dim);
+      margin-bottom: 24px;
     }
-    .wizard-options {
-      display: grid; gap: 16px;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    }
+    .wizard-options { display: grid; gap: 10px; }
     .wizard-option {
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 16px;
-      padding: 24px 20px;
-      text-align: left;
-      cursor: pointer;
-      transition: all 0.25s;
-      position: relative;
+      background: #f8fafc; border: 2px solid #e5e7eb;
+      border-radius: 12px; padding: 14px 16px;
+      text-align: left; cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: flex-start; gap: 12px;
       color: inherit; font-family: inherit;
+      width: 100%;
     }
     .wizard-option:hover {
-      background: rgba(16,185,129,0.06);
-      border-color: rgba(16,185,129,0.4);
-      transform: translateY(-2px);
-      box-shadow: 0 10px 40px rgba(16,185,129,0.15);
+      border-color: var(--accent);
+      background: #ecfdf5;
     }
     .wizard-option.selected {
-      background: rgba(16,185,129,0.1);
       border-color: var(--accent);
-      box-shadow: 0 0 0 1px var(--accent), 0 0 30px rgba(16,185,129,0.3);
+      background: #ecfdf5;
+      box-shadow: 0 0 0 1px var(--accent);
     }
-    .wizard-option .emoji {
-      font-size: 32px; display: block; margin-bottom: 12px;
-    }
-    .wizard-option .title {
-      font-weight: 600; color: var(--text); margin-bottom: 4px; font-size: 16px;
-    }
-    .wizard-option .sub {
-      color: var(--text-dim); font-size: 13px;
-    }
+    .wizard-option .emoji { font-size: 22px; line-height: 1; flex-shrink: 0; margin-top: 2px; }
+    .wizard-option .title { font-weight: 600; color: var(--brand); font-size: 14px; }
+    .wizard-option .sub { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
 
     .wizard-nav {
       display: flex; justify-content: space-between; align-items: center;
-      margin-top: 40px;
+      margin-top: 20px;
     }
     .wizard-btn {
-      background: transparent; border: 1px solid rgba(255,255,255,0.15);
-      color: var(--text-dim);
-      padding: 10px 20px; border-radius: 999px;
-      font-family: inherit; font-size: 14px; cursor: pointer;
-      transition: all 0.2s;
+      background: transparent; border: none;
+      color: var(--text-dim); font-family: inherit; font-size: 13px;
+      cursor: pointer; padding: 8px 12px;
     }
-    .wizard-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.3); }
+    .wizard-btn:hover { color: var(--brand); }
+    .wizard-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
     .wizard-btn.primary {
-      background: var(--accent); border-color: var(--accent); color: var(--brand);
-      font-weight: 600;
+      background: var(--brand); color: #fff; font-weight: 600;
+      padding: 10px 20px; border-radius: 8px;
     }
-    .wizard-btn.primary:hover { background: #0e9d6f; box-shadow: 0 0 30px rgba(16,185,129,0.4); }
-    .wizard-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .wizard-btn:disabled:hover { color: var(--text-dim); border-color: rgba(255,255,255,0.15); background: transparent; box-shadow: none; }
+    .wizard-btn.primary:hover { background: var(--brand-mid); }
+    .wizard-btn.primary:disabled { background: #d1d5db; color: #9ca3af; }
 
     /* ======================================================================
-       VIEW 3 — RESULTADO + form
+       RESULTADO (nivel 3 — rooftop) — elevador expande, mostra modulos + form
        ====================================================================== */
-    .result {
-      max-width: 880px; margin: 0 auto; width: 100%;
-    }
-    .result-header {
-      text-align: center; margin-bottom: 40px;
-    }
-    .result-header h1 {
-      font-size: clamp(26px, 3.5vw, 36px);
-      font-weight: 800;
-      color: var(--text);
-      margin-bottom: 8px;
-    }
-    .result-header p { color: var(--text-dim); }
+    .elevator.wide { max-width: 860px; }
+
+    .result-header { text-align: center; margin-bottom: 24px; }
+    .result-header h2 { font-size: 24px; color: var(--brand); font-weight: 800; margin-bottom: 6px; }
+    .result-header p  { color: var(--text-dim); font-size: 13px; }
 
     .result-grid {
-      display: grid; grid-template-columns: 1fr 380px; gap: 32px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
     }
-    @media (max-width: 860px) {
+    @media (max-width: 720px) {
       .result-grid { grid-template-columns: 1fr; }
     }
 
-    .result-modules h3, .result-form h3, .result-summary h3 {
-      font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em;
-      color: var(--text-dim); margin-bottom: 16px; font-weight: 600;
+    .result-section h3 {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--text-dim); margin-bottom: 12px; font-weight: 700;
     }
+
     .module-row {
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 12px;
-      padding: 16px 18px;
-      margin-bottom: 10px;
-      display: flex; align-items: flex-start; gap: 16px;
-      cursor: pointer;
-      transition: all 0.2s;
+      background: #f8fafc; border: 2px solid #e5e7eb;
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;
+      display: flex; gap: 12px; cursor: pointer; transition: all 0.2s;
     }
-    .module-row:hover { border-color: rgba(16,185,129,0.3); }
-    .module-row.selected { background: rgba(16,185,129,0.08); border-color: var(--accent); }
-    .module-row.base {
-      background: rgba(34,211,238,0.06); border-color: rgba(34,211,238,0.3);
-      cursor: default;
-    }
+    .module-row:hover { border-color: var(--accent); }
+    .module-row.selected { border-color: var(--accent); background: #ecfdf5; }
+    .module-row.base { background: #eff6ff; border-color: #93c5fd; cursor: default; }
     .module-check {
-      width: 20px; height: 20px; border-radius: 6px;
-      border: 2px solid rgba(255,255,255,0.2);
+      width: 18px; height: 18px; border-radius: 4px;
+      border: 2px solid #d1d5db;
       display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0; margin-top: 2px;
-      transition: all 0.2s;
-      color: var(--brand);
-      font-weight: 900; font-size: 13px;
+      flex-shrink: 0; font-size: 11px; font-weight: 900; color: #fff;
     }
     .module-row.selected .module-check { background: var(--accent); border-color: var(--accent); }
-    .module-row.base .module-check { background: var(--accent-cyan); border-color: var(--accent-cyan); color: var(--brand); }
+    .module-row.base .module-check { background: #3b82f6; border-color: #3b82f6; }
     .module-row-body { flex: 1; }
-    .module-row-header {
-      display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px;
-      flex-wrap: wrap;
-    }
-    .module-row-name { font-weight: 600; color: var(--text); font-size: 15px; }
-    .module-row-price { color: var(--accent); font-weight: 600; font-size: 14px; white-space: nowrap; }
-    .module-row-price.free { color: var(--text-dim); font-weight: 400; }
-    .module-row-desc { color: var(--text-dim); font-size: 13px; }
+    .module-row-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .module-row-name { font-weight: 600; color: var(--brand); font-size: 14px; }
+    .module-row-price { color: var(--accent); font-weight: 700; font-size: 13px; white-space: nowrap; }
+    .module-row-price.free { color: var(--text-dim); font-weight: 500; }
+    .module-row-desc { color: var(--text-dim); font-size: 12px; margin-top: 3px; line-height: 1.5; }
 
-    .result-sidebar { position: sticky; top: 24px; align-self: start; display: flex; flex-direction: column; gap: 20px; }
-    @media (max-width: 860px) { .result-sidebar { position: static; } }
-
-    .result-summary, .result-form {
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 16px;
-      padding: 24px;
-    }
     .summary-row {
-      display: flex; justify-content: space-between; padding: 8px 0;
-      font-size: 13px; color: var(--text-dim);
-      border-bottom: 1px solid rgba(255,255,255,0.05);
+      display: flex; justify-content: space-between; font-size: 13px;
+      padding: 6px 0; border-bottom: 1px solid #f1f5f9; color: var(--text-dim);
     }
-    .summary-row:last-of-type { border-bottom: none; }
-    .summary-row .name { color: var(--text); }
+    .summary-row .n { color: var(--brand); }
     .summary-total {
-      margin-top: 12px; padding-top: 16px;
-      border-top: 2px solid rgba(255,255,255,0.1);
       display: flex; justify-content: space-between; align-items: baseline;
+      margin-top: 10px; padding-top: 10px; border-top: 2px solid #e5e7eb;
     }
-    .summary-total .label { font-weight: 600; font-size: 14px; }
-    .summary-total .value { font-size: 28px; font-weight: 800; color: var(--accent); text-shadow: 0 0 12px rgba(16,185,129,0.4); }
-    .trial-note {
-      margin-top: 12px; padding: 10px 14px;
-      background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.25);
-      color: var(--accent); border-radius: 8px;
-      font-size: 13px; font-weight: 500;
-      display: flex; align-items: center; gap: 8px;
+    .summary-total .lbl { font-weight: 600; color: var(--brand); font-size: 13px; }
+    .summary-total .val { font-size: 26px; font-weight: 800; color: var(--brand); }
+    .trial-badge {
+      margin-top: 10px; background: #ecfdf5; border: 1px solid #a7f3d0;
+      padding: 8px 12px; border-radius: 8px; color: #065f46;
+      font-size: 12px; font-weight: 500;
+      display: flex; align-items: center; gap: 6px;
     }
 
-    .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 11px; font-weight: 600; color: var(--text-dim); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
     .field input {
-      width: 100%; padding: 11px 14px;
-      background: rgba(0,0,0,0.25);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 10px;
-      color: var(--text); font-size: 14px; font-family: inherit;
+      width: 100%; padding: 10px 12px;
+      background: #fff; border: 2px solid #e5e7eb;
+      border-radius: 8px; color: var(--brand);
+      font-family: inherit; font-size: 13px;
     }
-    .field input::placeholder { color: rgba(255,255,255,0.3); }
-    .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16,185,129,0.15); }
-    .coupon-row { display: flex; gap: 8px; }
+    .field input:focus { outline: none; border-color: var(--accent); }
+    .coupon-row { display: flex; gap: 6px; }
     .coupon-row input { flex: 1; text-transform: uppercase; }
     .coupon-btn {
-      background: transparent; border: 1px solid rgba(255,255,255,0.15);
-      color: var(--text); padding: 10px 14px; border-radius: 10px;
-      font-family: inherit; font-size: 13px; cursor: pointer;
+      background: var(--brand); color: #fff; border: none;
+      padding: 10px 14px; border-radius: 8px;
+      font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .coupon-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .coupon-fb { font-size: 11px; margin-top: 4px; }
-    .coupon-fb.ok { color: var(--accent); }
-    .coupon-fb.err { color: #f87171; }
+    .coupon-btn:hover { background: var(--brand-mid); }
+    .coupon-fb { font-size: 11px; margin-top: 4px; min-height: 14px; }
+    .coupon-fb.ok { color: #059669; }
+    .coupon-fb.err { color: #dc2626; }
 
     .submit-btn {
       width: 100%; padding: 14px;
-      background: linear-gradient(135deg, var(--accent) 0%, #0e9d6f 100%);
-      border: none; border-radius: 10px;
-      color: var(--brand); font-weight: 700; font-size: 15px;
-      cursor: pointer; font-family: inherit;
-      margin-top: 8px;
-      box-shadow: 0 0 20px rgba(16,185,129,0.3);
+      background: var(--accent); color: var(--brand); border: none;
+      border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 800;
+      cursor: pointer; margin-top: 8px; letter-spacing: 0.02em;
       transition: all 0.2s;
     }
-    .submit-btn:hover { box-shadow: 0 0 40px rgba(16,185,129,0.5); transform: translateY(-1px); }
+    .submit-btn:hover { background: #059669; transform: translateY(-1px); }
     .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
-    .success-screen {
-      text-align: center; padding: 60px 24px;
-      max-width: 540px; margin: 40px auto;
-      background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.25);
-      border-radius: 20px;
+    .success-wrap {
+      text-align: center; padding: 40px 20px;
     }
-    .success-screen .icon {
-      width: 64px; height: 64px; border-radius: 50%;
-      background: var(--accent); margin: 0 auto 20px;
+    .success-wrap .icon {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: var(--accent); color: #fff;
       display: flex; align-items: center; justify-content: center;
-      color: var(--brand); font-weight: 900; font-size: 32px;
-      box-shadow: 0 0 40px rgba(16,185,129,0.5);
+      font-size: 28px; font-weight: 900; margin: 0 auto 14px;
     }
-    .success-screen h2 { color: var(--text); font-size: 24px; margin-bottom: 12px; }
-    .success-screen p { color: var(--text-dim); }
+    .success-wrap h2 { font-size: 22px; color: var(--brand); margin-bottom: 8px; }
+    .success-wrap p { color: var(--text-dim); font-size: 14px; }
 
-    /* Mini-topbar (aparece do view 2 em diante) */
+    /* Topbar minimo (aparece a partir do nivel 1) */
     .topbar {
       position: fixed; top: 0; left: 0; right: 0;
-      padding: 16px 24px; z-index: 5;
-      display: none; justify-content: space-between; align-items: center;
-      background: linear-gradient(180deg, rgba(6,30,36,0.9) 0%, transparent 100%);
+      padding: 14px 20px; z-index: 3;
+      display: none; justify-content: flex-end; align-items: center;
     }
     .topbar.active { display: flex; }
-    .topbar-logo {
-      font-size: 18px; font-weight: 800;
-      color: var(--text); display: flex; align-items: center; gap: 10px; text-decoration: none;
-    }
-    .topbar-logo .mark {
-      width: 28px; height: 28px; border-radius: 8px;
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-cyan) 100%);
-      display: inline-flex; align-items: center; justify-content: center;
-      color: var(--brand); font-weight: 900; font-size: 14px;
-    }
     .topbar-login {
-      color: var(--text-dim); text-decoration: none; font-size: 14px;
+      color: #fff; text-decoration: none; font-size: 13px;
       padding: 8px 16px; border-radius: 999px;
-      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(0,0,0,0.3); backdrop-filter: blur(8px);
       transition: all 0.2s;
     }
-    .topbar-login:hover { color: var(--text); border-color: rgba(255,255,255,0.3); }
+    .topbar-login:hover { background: rgba(255,255,255,0.15); }
+
+    /* Vinheta sutil pra legibilidade do texto branco sobre o skyline */
+    .vignette {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.4) 100%);
+    }
+
+    /* Mobile ajustes */
+    @media (max-width: 520px) {
+      .elevator { margin: 24px 12px; max-width: none; }
+      .elevator-body { padding: 24px 20px; }
+      .brm-logo-text { font-size: 26px; }
+      .brm-logo-mark { width: 40px; height: 40px; font-size: 20px; }
+      .wizard-question { font-size: 17px; }
+    }
+
+    /* Reduce motion */
+    @media (prefers-reduced-motion: reduce) {
+      .skyline { transition: none; }
+      .btn-evolve .arrow { animation: none; }
+    }
   </style>
 </head>
-<body>
-  <div class="cosmos"></div>
+<body data-level="0">
+  <div class="scene">
+    <div class="skyline">
+      <!-- Skyline de fundo (longe) -->
+      <div class="buildings buildings-far">
+        <svg viewBox="0 0 1200 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <g fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1">
+            <rect x="40"   y="90"  width="60"  height="130"/>
+            <rect x="120"  y="40"  width="80"  height="180"/>
+            <rect x="220"  y="110" width="50"  height="110"/>
+            <rect x="290"  y="20"  width="90"  height="200"/>
+            <rect x="400"  y="70"  width="70"  height="150"/>
+            <rect x="490"  y="100" width="55"  height="120"/>
+            <rect x="565"  y="30"  width="85"  height="190"/>
+            <rect x="670"  y="80"  width="65"  height="140"/>
+            <rect x="755"  y="50"  width="75"  height="170"/>
+            <rect x="850"  y="105" width="60"  height="115"/>
+            <rect x="930"  y="25"  width="90"  height="195"/>
+            <rect x="1040" y="90"  width="60"  height="130"/>
+            <rect x="1120" y="60"  width="60"  height="160"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Skyline da frente (perto) -->
+      <div class="buildings buildings-near">
+        <svg viewBox="0 0 1200 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <g fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.3">
+            <!-- predios altos esquerda -->
+            <rect x="20"  y="60"  width="110" height="260"/>
+            <line x1="40"  y1="80"  x2="110" y2="80"/>
+            <line x1="40"  y1="110" x2="110" y2="110"/>
+            <line x1="40"  y1="140" x2="110" y2="140"/>
+            <line x1="40"  y1="170" x2="110" y2="170"/>
+            <line x1="40"  y1="200" x2="110" y2="200"/>
+            <line x1="40"  y1="230" x2="110" y2="230"/>
+            <line x1="40"  y1="260" x2="110" y2="260"/>
+            <line x1="40"  y1="290" x2="110" y2="290"/>
+
+            <rect x="150" y="30"  width="90"  height="290"/>
+            <line x1="165" y1="60"  x2="225" y2="60"/>
+            <line x1="165" y1="90"  x2="225" y2="90"/>
+            <line x1="165" y1="120" x2="225" y2="120"/>
+            <line x1="165" y1="150" x2="225" y2="150"/>
+            <line x1="165" y1="180" x2="225" y2="180"/>
+            <line x1="165" y1="210" x2="225" y2="210"/>
+
+            <!-- predio medio -->
+            <rect x="265" y="110" width="80"  height="210"/>
+            <line x1="285" y1="130" x2="325" y2="130"/>
+            <line x1="285" y1="160" x2="325" y2="160"/>
+            <line x1="285" y1="190" x2="325" y2="190"/>
+
+            <!-- torre central alta -->
+            <polygon points="380,320 380,40 410,10 440,40 440,320"/>
+            <line x1="385" y1="80"  x2="435" y2="80"/>
+            <line x1="385" y1="110" x2="435" y2="110"/>
+            <line x1="385" y1="140" x2="435" y2="140"/>
+            <line x1="385" y1="170" x2="435" y2="170"/>
+            <line x1="385" y1="200" x2="435" y2="200"/>
+
+            <!-- predios compactos centro -->
+            <rect x="470" y="140" width="70"  height="180"/>
+            <rect x="550" y="100" width="85"  height="220"/>
+            <line x1="565" y1="130" x2="620" y2="130"/>
+            <line x1="565" y1="160" x2="620" y2="160"/>
+            <line x1="565" y1="190" x2="620" y2="190"/>
+            <line x1="565" y1="220" x2="620" y2="220"/>
+
+            <!-- torre direita alta -->
+            <rect x="660" y="50"  width="100" height="270"/>
+            <line x1="680" y1="80"  x2="745" y2="80"/>
+            <line x1="680" y1="110" x2="745" y2="110"/>
+            <line x1="680" y1="140" x2="745" y2="140"/>
+            <line x1="680" y1="170" x2="745" y2="170"/>
+            <line x1="680" y1="200" x2="745" y2="200"/>
+            <line x1="680" y1="230" x2="745" y2="230"/>
+            <line x1="680" y1="260" x2="745" y2="260"/>
+
+            <!-- predios menores -->
+            <rect x="780" y="130" width="65"  height="190"/>
+            <rect x="860" y="90"  width="90"  height="230"/>
+            <line x1="880" y1="120" x2="935" y2="120"/>
+            <line x1="880" y1="150" x2="935" y2="150"/>
+            <line x1="880" y1="180" x2="935" y2="180"/>
+
+            <rect x="970" y="160" width="55"  height="160"/>
+
+            <!-- torre direita final -->
+            <rect x="1045" y="70" width="110" height="250"/>
+            <line x1="1065" y1="100" x2="1140" y2="100"/>
+            <line x1="1065" y1="130" x2="1140" y2="130"/>
+            <line x1="1065" y1="160" x2="1140" y2="160"/>
+            <line x1="1065" y1="190" x2="1140" y2="190"/>
+            <line x1="1065" y1="220" x2="1140" y2="220"/>
+            <line x1="1065" y1="250" x2="1140" y2="250"/>
+
+            <rect x="1170" y="140" width="40"  height="180"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <div class="vignette"></div>
 
   <header class="topbar" id="topbar">
-    <a href="/" class="topbar-logo"><span class="mark">B</span> BRM</a>
-    <a href="https://app.brm.tec.br" class="topbar-login">Entrar</a>
+    <a href="https://app.brm.tec.br" class="topbar-login">Entrar no sistema</a>
   </header>
 
-  <main class="stage">
-    <!-- ================= VIEW 1 — HERO ================= -->
-    <div class="stage-view active" id="view-hero">
-      <div class="hero">
-        <div class="brain">
-          <span class="synapse"></span>
-          <span class="synapse"></span>
-          <span class="synapse"></span>
-          <span class="synapse"></span>
-          <span class="synapse"></span>
-          <span class="synapse"></span>
+  <main>
+    <div class="elevator" id="elevator">
+      <div class="floor-indicator">
+        <span>NÍVEL</span>
+        <span class="lights">
+          <span class="light" data-light="1"></span>
+          <span class="light" data-light="2"></span>
+          <span class="light" data-light="3"></span>
+        </span>
+        <span id="floor-label">TÉRREO</span>
+      </div>
 
-          <div class="brain-core">
-            <div class="brain-logo">
-              <span class="mark">B</span>
-              BRM
+      <div class="elevator-body">
+        <!-- ================= VIEW HERO ================= -->
+        <div class="view active" id="view-hero">
+          <button class="btn-evolve" id="btn-start">
+            <span class="arrow"></span>
+            Quero evolução
+          </button>
+          <div class="brm-logo">
+            <span class="brm-logo-mark">B</span>
+            <span class="brm-logo-text">BRM</span>
+          </div>
+          <p class="brm-tagline">
+            Seu CRM imobiliário <strong>construído em torno da sua operação</strong>.<br>
+            Suba os níveis e descubra o seu BRM ideal.
+          </p>
+        </div>
+
+        <!-- ================= VIEW WIZARD ================= -->
+        <div class="view" id="view-wizard">
+          <div class="wizard-q-label" id="q-label">PERGUNTA 1 DE 6</div>
+          <h2 class="wizard-question" id="q-title"></h2>
+          <p class="wizard-help" id="q-help"></p>
+          <div class="wizard-options" id="q-options"></div>
+          <div class="wizard-nav">
+            <button class="wizard-btn" id="btn-back">← Voltar</button>
+            <button class="wizard-btn primary" id="btn-next" disabled>Continuar</button>
+          </div>
+        </div>
+
+        <!-- ================= VIEW RESULT ================= -->
+        <div class="view" id="view-result">
+          <div class="result-header">
+            <h2>Seu BRM recomendado</h2>
+            <p>Ajuste os módulos se quiser e preencha seus dados para começar.</p>
+          </div>
+          <div class="result-grid">
+            <div class="result-section">
+              <h3>Módulos</h3>
+              <div id="result-modules"></div>
             </div>
-            <p class="brain-tagline">
-              Seu CRM imobiliário <strong>construído em torno da sua operação</strong>.
-              IA integrada, módulos sob medida, pronto em 2 minutos.
-            </p>
-            <button class="brain-cta" id="btn-start">
-              Montar meu BRM
-              <svg viewBox="0 0 24 24"><polyline points="7 10 12 15 17 10"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ================= VIEW 2 — WIZARD ================= -->
-    <div class="stage-view" id="view-wizard">
-      <div class="wizard">
-        <div class="wizard-progress" id="progress"></div>
-        <h2 class="wizard-question" id="q-title"></h2>
-        <p class="wizard-help" id="q-help"></p>
-        <div class="wizard-options" id="q-options"></div>
-        <div class="wizard-nav">
-          <button class="wizard-btn" id="btn-back">Voltar</button>
-          <button class="wizard-btn primary" id="btn-next" disabled>Continuar</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ================= VIEW 3 — RESULTADO ================= -->
-    <div class="stage-view" id="view-result">
-      <div class="result">
-        <div class="result-header">
-          <h1>Seu BRM recomendado</h1>
-          <p>Baseado nas suas respostas. Você pode ajustar os módulos antes de finalizar.</p>
-        </div>
-        <div class="result-grid">
-          <div class="result-modules" id="result-modules">
-            <h3>Módulos</h3>
-            <!-- preenchido via JS -->
-          </div>
-          <aside class="result-sidebar">
-            <div class="result-summary">
+            <div class="result-section">
               <h3>Resumo</h3>
               <div id="summary-items"></div>
               <div class="summary-total">
-                <span class="label">Total/mês</span>
-                <span class="value" id="summary-total">R$ 0,00</span>
+                <span class="lbl">Total/mês</span>
+                <span class="val" id="summary-total">R$ 0,00</span>
               </div>
-              <div class="trial-note">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-                7 dias grátis — sem cartão para começar
-              </div>
-            </div>
-            <div class="result-form">
-              <h3>Seus dados</h3>
+              <div class="trial-badge">✓ 7 dias grátis sem cartão</div>
+
+              <h3 style="margin-top:20px">Seus dados</h3>
               <form id="form">
-                <div class="field"><label>Empresa / Imobiliária</label><input name="company_name" required placeholder="Imobiliária Horizonte"></div>
+                <div class="field"><label>Empresa</label><input name="company_name" required placeholder="Imobiliária Horizonte"></div>
                 <div class="field"><label>Seu nome</label><input name="admin_name" required placeholder="Samuel Ferraz"></div>
-                <div class="field"><label>Seu email</label><input type="email" name="admin_email" required placeholder="voce@suaempresa.com"></div>
+                <div class="field"><label>Email</label><input type="email" name="admin_email" required placeholder="voce@suaempresa.com"></div>
                 <div class="field"><label>Telefone (opcional)</label><input name="admin_phone" placeholder="(48) 98888-8888"></div>
                 <div class="field">
-                  <label>Cupom de desconto</label>
+                  <label>Cupom</label>
                   <div class="coupon-row">
                     <input name="coupon_code" id="coupon_code" placeholder="CÓDIGO">
-                    <button type="button" class="coupon-btn" id="btn-coupon">Aplicar</button>
+                    <button type="button" class="coupon-btn" id="btn-coupon">OK</button>
                   </div>
                   <div id="coupon-fb" class="coupon-fb"></div>
                 </div>
                 <button type="submit" class="submit-btn" id="btn-submit">Começar 7 dias grátis</button>
               </form>
             </div>
-          </aside>
+          </div>
         </div>
       </div>
     </div>
@@ -576,82 +641,77 @@
 
   <script>
     /* ================================================================
-       Configuracao
+       Config
        ================================================================ */
     var API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
       ? 'http://localhost:3001/api'
       : 'https://app.brm.tec.br/api';
 
-    /* Jornada — 6 perguntas. Cada opcao pode marcar (ou nao) slugs de
-       modulo. O "weight" ajuda a resolver conflitos (ex: usuario diz
-       solo e depois escolhe "alta demanda" — preferimos recomendar
-       multi-user). */
+    /* Jornada: 6 perguntas em 3 blocos (nivel 1/2/3) */
     var JOURNEY = [
+      /* ===== NIVEL 1 — OPERAÇÃO ===== */
       {
-        id: 'team',
-        title: 'Quantos corretores atuam no escritório?',
-        help: 'Isso ajuda a calibrar permissoes e seats.',
+        id: 'team', level: 1, title: 'Quantos corretores atuam no escritório?',
+        help: 'Isso define seats e permissões.',
         options: [
-          { emoji: '👤', title: 'Só eu',        sub: 'Operacao solo',           modules: [] },
-          { emoji: '👥', title: '2 a 5',        sub: 'Equipe pequena',          modules: ['multi_user'] },
-          { emoji: '🏢', title: '6 ou mais',    sub: 'Operacao de escritorio',  modules: ['multi_user'] },
+          { emoji: '👤', title: 'Só eu',     sub: 'Operação solo',          modules: [] },
+          { emoji: '👥', title: '2 a 5',     sub: 'Equipe pequena',         modules: ['multi_user'] },
+          { emoji: '🏢', title: '6 ou mais', sub: 'Operação de escritório', modules: ['multi_user'] },
         ],
       },
       {
-        id: 'channels',
-        title: 'Como voce conversa com clientes?',
-        help: 'Vamos ligar o canal certo ao CRM.',
+        id: 'channels', level: 1, title: 'Como você conversa com clientes?',
+        help: 'Vamos conectar o canal certo ao CRM.',
         options: [
-          { emoji: '💬', title: 'WhatsApp direto',    sub: 'Principal canal de venda',   modules: ['whatsapp'] },
-          { emoji: '☎️', title: 'Telefone e email',   sub: 'Modelo tradicional',         modules: [] },
-          { emoji: '🌐', title: 'Varios canais',      sub: 'WhatsApp, Instagram, email', modules: ['whatsapp'] },
+          { emoji: '💬', title: 'WhatsApp direto',   sub: 'Principal canal de venda',     modules: ['whatsapp'] },
+          { emoji: '☎️', title: 'Telefone e email',  sub: 'Modelo tradicional',           modules: [] },
+          { emoji: '🌐', title: 'Vários canais',     sub: 'WhatsApp, Instagram, email',   modules: ['whatsapp'] },
+        ],
+      },
+      /* ===== NIVEL 2 — PRODUTIVIDADE ===== */
+      {
+        id: 'ai', level: 2, title: 'Quer resumo automático dos atendimentos via IA?',
+        help: 'A cada pausa de 15 min, o BRM registra o resumo sozinho.',
+        options: [
+          { emoji: '🤖', title: 'Sim, essencial', sub: 'Perco tempo registrando',       modules: ['ai_summary'] },
+          { emoji: '🤔', title: 'Talvez depois',  sub: 'Quero avaliar primeiro',        modules: [] },
         ],
       },
       {
-        id: 'ai',
-        title: 'Quer resumo automático dos atendimentos via IA?',
-        help: 'A cada pausa de 15min numa conversa, o BRM registra o resumo sozinho.',
+        id: 'calendar', level: 2, title: 'Integrar sua agenda com Google Calendar?',
+        help: 'Compromissos aparecem num feed só.',
         options: [
-          { emoji: '🤖', title: 'Sim, essencial',  sub: 'Perco tempo registrando atendimento', modules: ['ai_summary'] },
-          { emoji: '🤔', title: 'Talvez depois',   sub: 'Quero avaliar primeiro',              modules: [] },
+          { emoji: '📅', title: 'Sim, uso Google', sub: 'Tudo num feed só',            modules: ['google_calendar'] },
+          { emoji: '🗒️', title: 'Não precisa',     sub: 'Uso outra agenda ou nenhuma', modules: [] },
+        ],
+      },
+      /* ===== NIVEL 3 — CRESCIMENTO ===== */
+      {
+        id: 'leads', level: 3, title: 'Já faz anúncios no Meta Ads ou Google?',
+        help: 'Capturamos leads automaticamente via integração.',
+        options: [
+          { emoji: '📢', title: 'Faço anúncios', sub: 'Preciso capturar leads direto',  modules: ['leads_capture'] },
+          { emoji: '🚫', title: 'Ainda não',     sub: 'Só orgânico/indicação',           modules: [] },
         ],
       },
       {
-        id: 'calendar',
-        title: 'Integrar sua agenda com Google Calendar?',
-        help: 'Compromissos aparecem junto com os atendimentos do BRM.',
+        id: 'analytics', level: 3, title: 'Quer painéis avançados além do básico?',
+        help: 'Conversão por etapa, previsão de VGV, atribuição.',
         options: [
-          { emoji: '📅', title: 'Sim, uso Google',   sub: 'Todos os eventos num feed so',  modules: ['google_calendar'] },
-          { emoji: '🗒️', title: 'Não precisa',       sub: 'Uso outra agenda ou nenhuma',    modules: [] },
-        ],
-      },
-      {
-        id: 'leads',
-        title: 'Já faz anúncios no Meta Ads ou Google?',
-        help: 'Capturamos leads automaticamente via webhook e integracao com formularios.',
-        options: [
-          { emoji: '📢', title: 'Faço anúncios',    sub: 'Preciso capturar leads direto',  modules: ['leads_capture'] },
-          { emoji: '🚫', title: 'Ainda não',        sub: 'So atendo organico/indicacao',   modules: [] },
-        ],
-      },
-      {
-        id: 'analytics',
-        title: 'Quer painéis avançados além dos indicadores básicos?',
-        help: 'Taxa de conversao por etapa, previsao de VGV, atribuicao de origem.',
-        options: [
-          { emoji: '📊', title: 'Quero BI completo', sub: 'Decido pelos numeros',         modules: ['analytics_advanced'] },
-          { emoji: '📈', title: 'Básico basta',      sub: 'Indicadores gerais ja ajudam', modules: [] },
+          { emoji: '📊', title: 'Quero BI completo', sub: 'Decido pelos números',       modules: ['analytics_advanced'] },
+          { emoji: '📈', title: 'Básico basta',      sub: 'Indicadores gerais',          modules: [] },
         ],
       },
     ];
+    var FLOOR_LABEL = ['TÉRREO', 'OPERAÇÃO', 'PRODUTIVIDADE', 'CRESCIMENTO'];
 
     /* ================================================================
        Estado
        ================================================================ */
     var state = {
-      step: 0,              // qual pergunta
-      answers: {},          // { [questionId]: optionIndex }
-      modules: [],          // catalogo lido da API
+      step: 0,
+      answers: {},
+      modules: [],
       pickedSlugs: new Set(),
       validCoupon: null,
       submitting: false,
@@ -663,8 +723,8 @@
     document.getElementById('btn-start').addEventListener('click', startJourney);
 
     function startJourney() {
-      // Pre-carrega o catalogo em paralelo (vai precisar na tela final)
       fetchModules();
+      setLevel(1);
       showView('wizard');
       document.getElementById('topbar').classList.add('active');
       renderQuestion();
@@ -675,50 +735,51 @@
       fetch(API_BASE + '/public/modules')
         .then(function (r) { return r.json(); })
         .then(function (res) { state.modules = res.data || []; })
-        .catch(function (err) { console.warn('[landing] falha ao carregar modulos:', err); });
+        .catch(function (err) { console.warn('[landing] catalogo falhou:', err); });
     }
 
-    /* ================================================================
-       Views helpers
-       ================================================================ */
+    function setLevel(n) {
+      document.body.setAttribute('data-level', String(n));
+      // lights acendem cumulativo
+      for (var i = 1; i <= 3; i++) {
+        var el = document.querySelector('.light[data-light="' + i + '"]');
+        if (el) el.classList.toggle('active', i <= n);
+      }
+      document.getElementById('floor-label').textContent = FLOOR_LABEL[n];
+    }
+
     function showView(name) {
       ['hero', 'wizard', 'result'].forEach(function (v) {
         document.getElementById('view-' + v).classList.toggle('active', v === name);
       });
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      document.getElementById('elevator').classList.toggle('wide', name === 'result');
     }
 
     /* ================================================================
-       Wizard rendering
+       Wizard
        ================================================================ */
     function renderQuestion() {
       var q = JOURNEY[state.step];
+
+      // Se o nivel da pergunta mudou em relacao ao atual, sobe o elevador
+      var currentLevel = parseInt(document.body.getAttribute('data-level'), 10);
+      if (q.level > currentLevel) setLevel(q.level);
+
+      document.getElementById('q-label').textContent = 'PERGUNTA ' + (state.step + 1) + ' DE ' + JOURNEY.length;
       document.getElementById('q-title').textContent = q.title;
       document.getElementById('q-help').textContent = q.help;
 
-      // Progress bar
-      var progress = document.getElementById('progress');
-      progress.innerHTML = JOURNEY.map(function (_, i) {
-        var cls = 'wizard-progress-dot';
-        if (i < state.step) cls += ' done';
-        else if (i === state.step) cls += ' current';
-        return '<span class="' + cls + '"></span>';
-      }).join('');
-
-      // Opcoes
-      var currentAnswer = state.answers[q.id];
+      var current = state.answers[q.id];
       var opts = document.getElementById('q-options');
       opts.innerHTML = q.options.map(function (opt, i) {
-        var sel = (currentAnswer === i) ? ' selected' : '';
+        var sel = (current === i) ? ' selected' : '';
         return (
           '<button type="button" class="wizard-option' + sel + '" data-idx="' + i + '">' +
             '<span class="emoji">' + opt.emoji + '</span>' +
-            '<div class="title">' + opt.title + '</div>' +
-            '<div class="sub">' + opt.sub + '</div>' +
+            '<div><div class="title">' + opt.title + '</div><div class="sub">' + opt.sub + '</div></div>' +
           '</button>'
         );
       }).join('');
-
       opts.querySelectorAll('.wizard-option').forEach(function (btn) {
         btn.addEventListener('click', function () {
           state.answers[q.id] = parseInt(btn.dataset.idx, 10);
@@ -727,13 +788,13 @@
       });
 
       document.getElementById('btn-back').disabled = state.step === 0;
-      document.getElementById('btn-next').disabled = currentAnswer === undefined;
+      document.getElementById('btn-next').disabled = current === undefined;
       document.getElementById('btn-next').textContent = (state.step === JOURNEY.length - 1) ? 'Ver meu plano' : 'Continuar';
     }
 
     document.getElementById('btn-back').addEventListener('click', function () {
       if (state.step > 0) { state.step--; renderQuestion(); }
-      else { showView('hero'); document.getElementById('topbar').classList.remove('active'); }
+      else { setLevel(0); showView('hero'); document.getElementById('topbar').classList.remove('active'); }
     });
     document.getElementById('btn-next').addEventListener('click', function () {
       if (state.step < JOURNEY.length - 1) { state.step++; renderQuestion(); }
@@ -744,7 +805,6 @@
        Resultado
        ================================================================ */
     function showResult() {
-      // Calcula modulos recomendados a partir das respostas
       var slugs = new Set();
       JOURNEY.forEach(function (q) {
         var idx = state.answers[q.id];
@@ -752,7 +812,7 @@
         (q.options[idx].modules || []).forEach(function (s) { slugs.add(s); });
       });
       state.pickedSlugs = slugs;
-
+      setLevel(3);
       renderResult();
       showView('result');
     }
@@ -764,7 +824,7 @@
 
     function renderResultModules() {
       var container = document.getElementById('result-modules');
-      container.innerHTML = '<h3>Módulos</h3>' + state.modules.map(function (m) {
+      container.innerHTML = state.modules.map(function (m) {
         var picked = m.is_base || state.pickedSlugs.has(m.slug);
         var cls = 'module-row' + (m.is_base ? ' base' : '') + (picked ? ' selected' : '');
         var priceClass = (m.price_cents || 0) === 0 ? 'module-row-price free' : 'module-row-price';
@@ -773,7 +833,7 @@
           '<div class="' + cls + '" data-slug="' + escapeAttr(m.slug) + '" data-base="' + (m.is_base ? '1' : '0') + '">' +
             '<div class="module-check">' + (picked ? '✓' : '') + '</div>' +
             '<div class="module-row-body">' +
-              '<div class="module-row-header">' +
+              '<div class="module-row-head">' +
                 '<span class="module-row-name">' + escapeHtml(m.name) + '</span>' +
                 '<span class="' + priceClass + '">' + priceLabel + '</span>' +
               '</div>' +
@@ -782,7 +842,6 @@
           '</div>'
         );
       }).join('');
-
       container.querySelectorAll('.module-row').forEach(function (row) {
         if (row.dataset.base === '1') return;
         row.addEventListener('click', function () {
@@ -795,19 +854,16 @@
     }
 
     function renderSummary() {
-      var items = state.modules.filter(function (m) {
-        return m.is_base || state.pickedSlugs.has(m.slug);
-      });
+      var items = state.modules.filter(function (m) { return m.is_base || state.pickedSlugs.has(m.slug); });
       var baseTotal = items.reduce(function (s, m) { return s + (m.price_cents || 0); }, 0);
       var total = applyCoupon(baseTotal);
-
       var html = items.map(function (m) {
-        return '<div class="summary-row"><span class="name">' + escapeHtml(m.name) + '</span>' +
+        return '<div class="summary-row"><span class="n">' + escapeHtml(m.name) + '</span>' +
                '<span>' + ((m.price_cents || 0) === 0 ? '—' : brl(m.price_cents)) + '</span></div>';
       }).join('');
       if (state.validCoupon) {
-        html += '<div class="summary-row"><span class="name">Cupom ' + escapeHtml(state.validCoupon.code) + '</span>' +
-                '<span style="color:var(--accent)">-' + brl(baseTotal - total) + '</span></div>';
+        html += '<div class="summary-row"><span class="n">Cupom ' + escapeHtml(state.validCoupon.code) + '</span>' +
+                '<span style="color:#059669">-' + brl(baseTotal - total) + '</span></div>';
       }
       document.getElementById('summary-items').innerHTML = html;
       document.getElementById('summary-total').textContent = brl(total);
@@ -815,13 +871,10 @@
 
     function applyCoupon(base) {
       if (!state.validCoupon) return base;
-      if (state.validCoupon.discount_type === 'percent') {
-        return Math.round(base * (1 - state.validCoupon.discount_value / 100));
-      }
+      if (state.validCoupon.discount_type === 'percent') return Math.round(base * (1 - state.validCoupon.discount_value / 100));
       return Math.max(0, base - state.validCoupon.discount_value);
     }
 
-    /* Cupom */
     document.getElementById('btn-coupon').addEventListener('click', function () {
       var code = (document.getElementById('coupon_code').value || '').trim().toUpperCase();
       var fb = document.getElementById('coupon-fb');
@@ -842,12 +895,9 @@
           }
           renderSummary();
         })
-        .catch(function () {
-          fb.className = 'coupon-fb err'; fb.textContent = 'Erro ao validar';
-        });
+        .catch(function () { fb.className = 'coupon-fb err'; fb.textContent = 'Erro ao validar'; });
     });
 
-    /* Submit */
     document.getElementById('form').addEventListener('submit', function (e) {
       e.preventDefault();
       if (state.submitting) return;
@@ -871,12 +921,12 @@
         .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
         .then(function (res) {
           if (res.status >= 400) throw new Error(res.body.error || 'Erro');
-          document.querySelector('.stage').innerHTML =
-            '<div class="success-screen">' +
+          document.querySelector('.elevator-body').innerHTML =
+            '<div class="success-wrap">' +
               '<div class="icon">✓</div>' +
               '<h2>Solicitação recebida</h2>' +
-              '<p>Nossa equipe recebeu os dados e entrará em contato por email em breve pra ativar seu BRM.</p>' +
-              '<p style="margin-top:12px;font-size:13px">Confirmação enviada para <strong style="color:var(--text)">' + escapeHtml(data.admin_email) + '</strong>.</p>' +
+              '<p>Nossa equipe entrará em contato em breve para ativar seu BRM.</p>' +
+              '<p style="margin-top:10px;font-size:12px"><strong>' + escapeHtml(data.admin_email) + '</strong></p>' +
             '</div>';
         })
         .catch(function (err) {
