@@ -56,20 +56,21 @@
       position: absolute; inset: 0;
       overflow: hidden;
     }
-    /* ELEVADOR: UMA UNICA imagem alta (300vh). Animacao automatica subindo
-       do MEIO dos predios ate o TOPO e reiniciando em loop infinito.
-       Caixa com logo fica fixa; a imagem de fundo e que se move. */
+    /* ELEVADOR: imagem alta (300vh) posicionada de forma que o estado
+       INICIAL mostre a BASE dos predios (rodape da imagem). Conforme a
+       animacao progride, a cena desce 200vh ate revelar os topos + ceu
+       no final. Loop infinito reinicia na base. */
     .skyline-stage {
       position: absolute;
       left: 0; right: 0;
-      top: -100vh;             /* ancora mostrando o MEIO do SVG inicialmente */
+      top: -200vh;             /* comeca mostrando a BASE dos predios */
       height: 300vh;
       pointer-events: none;
-      animation: elevator-ride 45s linear infinite;
+      animation: elevator-ride 55s linear infinite;
     }
     @keyframes elevator-ride {
-      from { transform: translateY(0); }      /* viewport mostra meio dos predios */
-      to   { transform: translateY(100vh); }  /* viewport mostra topo + horizonte */
+      from { transform: translateY(0); }        /* viewport mostra BASE dos predios */
+      to   { transform: translateY(200vh); }    /* viewport mostra TOPO + ceu */
     }
     .skyline-stage svg {
       width: 100%; height: 100%; display: block;
