@@ -905,33 +905,31 @@
     // Deterministic random (mesma seed → mesma arte sempre)
     function seededRand(seed) { var s = Math.sin(seed * 12.9898) * 43758.5453; return s - Math.floor(s); }
 
-    /* Define 3 CAMADAS de profundidade pra criar perspectiva real:
-       - background: predios menores, mais claros, no fundo (atmosfera)
-       - midground:  predios medios, pouco mais nitidos
-       - foreground: predios grandes, bem nitidos (primeiro plano) */
+    /* Define 3 CAMADAS de profundidade pra criar perspectiva real.
+       strokeW e opacidade bem maiores agora — maxima nitidez das linhas. */
     var LAYERS = [
       {
         name: 'background',
-        yBase: CANVAS_H * 0.60,     // base dos predios ~meio do canvas
-        scale: 0.55,                // metade do tamanho
-        stroke: 'rgba(255,255,255,0.32)',
-        strokeW: 0.6,
-        litThreshold: 0.88,          // poucas janelas acesas (longe)
+        yBase: CANVAS_H * 0.60,
+        scale: 0.55,
+        stroke: 'rgba(255,255,255,0.65)',   // antes 0.32
+        strokeW: 1.1,                         // antes 0.6
+        litThreshold: 0.88,
       },
       {
         name: 'midground',
         yBase: CANVAS_H * 0.78,
         scale: 0.78,
-        stroke: 'rgba(255,255,255,0.55)',
-        strokeW: 0.9,
+        stroke: 'rgba(255,255,255,0.85)',   // antes 0.55
+        strokeW: 1.5,                         // antes 0.9
         litThreshold: 0.82,
       },
       {
         name: 'foreground',
-        yBase: CANVAS_H * 1.0,       // base = chao do canvas
+        yBase: CANVAS_H * 1.0,
         scale: 1.0,
-        stroke: 'rgba(255,255,255,0.85)',
-        strokeW: 1.2,
+        stroke: 'rgba(255,255,255,1)',      // 100% opacidade
+        strokeW: 1.9,                         // antes 1.2
         litThreshold: 0.75,
       },
     ];
@@ -1006,7 +1004,7 @@
         var yPerspSide = ySide - p * PERSP_Y_RATIO;
         svg += '<line x1="' + x2.toFixed(1) + '" y1="' + ySide.toFixed(1) +
                '" x2="' + px.toFixed(1) + '" y2="' + yPerspSide.toFixed(1) +
-               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.4).toFixed(2) + '"/>';
+               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.65).toFixed(2) + '"/>';
       }
 
       // Topo em perspectiva
@@ -1029,13 +1027,12 @@
       var winW = (w - 2 * marginSide - (b.cols - 1) * gap) / b.cols;
       var winH = (h - 2 * marginTop  - (b.rows - 1) * gap) / b.rows;
 
-      // Linhas horizontais no espaco entre andares (ANTES das janelas,
-      // ficam visiveis nos gaps)
+      // Linhas horizontais no espaco entre andares
       for (var fr = 1; fr < b.rows; fr++) {
         var fy = topY + marginTop + fr * winH + (fr - 1) * gap + gap / 2;
         svg += '<line x1="' + x1 + '" y1="' + fy.toFixed(1) +
                '" x2="' + x2 + '" y2="' + fy.toFixed(1) +
-               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.3).toFixed(2) + '"/>';
+               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.55).toFixed(2) + '"/>';
       }
 
       // Colunas verticais entre janelas
@@ -1043,7 +1040,7 @@
         var wcx = x1 + marginSide + wc * winW + (wc - 1) * gap + gap / 2;
         svg += '<line x1="' + wcx.toFixed(1) + '" y1="' + topY.toFixed(1) +
                '" x2="' + wcx.toFixed(1) + '" y2="' + baseY.toFixed(1) +
-               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.3).toFixed(2) + '"/>';
+               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.55).toFixed(2) + '"/>';
       }
 
       // Janelas (algumas acesas)
@@ -1063,10 +1060,10 @@
                    '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
                    '" fill="rgba(34,211,238,0.6)" opacity="0.78"/>';
           } else {
-            // APAGADA — somente outline
+            // APAGADA — somente outline mas bem visivel
             svg += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
                    '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
-                   '" fill="none" stroke="' + stroke + '" stroke-width="' + (sw * 0.3).toFixed(2) + '"/>';
+                   '" fill="none" stroke="' + stroke + '" stroke-width="' + (sw * 0.7).toFixed(2) + '"/>';
           }
         }
       }
@@ -1137,8 +1134,101 @@
       return svg;
     }
 
+    /**
+     * Desenha o LITORAL/COSTA no canto DIREITO da imagem:
+     *   - Mar entra pela direita e avanca pra esquerda
+     *   - Linha de costa curva (praia) se afasta do centro
+     *   - Ondas estilizadas no mar (linhas horizontais paralelas)
+     *   - Pequena ilha de predios no mar (longe, bem esmaecidos)
+     *
+     * Renderizado como CAMADA DE FUNDO atras de todos os predios,
+     * mas visualmente aparece no espaco direito que fica entre os
+     * predios altos.
+     */
+    function buildCoastlineSVG() {
+      var svg = '';
+      var coastXStart = CANVAS_W * 0.55;   // comeca no meio-direita
+      var coastXEnd   = CANVAS_W * 1.0;    // ate o fim direito
+      var coastYTop   = CANVAS_H * 0.50;   // horizonte do mar
+      var coastYBot   = CANVAS_H * 0.86;   // linha da areia (onde encontra terra)
+
+      // Mar — fill muito escuro + algumas linhas horizontais de reflexo.
+      // O mar e um polygon que ocupa o canto superior-direito.
+      svg += '<polygon points="' +
+             coastXStart + ',' + coastYTop + ' ' +
+             coastXEnd   + ',' + coastYTop + ' ' +
+             coastXEnd   + ',' + coastYBot + ' ' +
+             // Curva da costa: pontos em arco (polyline)
+             (coastXEnd - 120) + ',' + (coastYBot - 20) + ' ' +
+             (coastXEnd - 280) + ',' + (coastYBot - 35) + ' ' +
+             (coastXEnd - 450) + ',' + (coastYBot - 55) + ' ' +
+             (coastXStart + 100) + ',' + (coastYBot - 40) + ' ' +
+             coastXStart + ',' + (coastYBot - 10) +
+             '" fill="rgba(5,15,22,0.92)" stroke="rgba(255,255,255,0.9)" stroke-width="1.6"/>';
+
+      // Linha do horizonte (bem clara pra marcar separacao mar/ceu)
+      svg += '<line x1="' + coastXStart + '" y1="' + coastYTop +
+             '" x2="' + coastXEnd + '" y2="' + coastYTop +
+             '" stroke="rgba(255,255,255,0.75)" stroke-width="1.4"/>';
+
+      // Ondas: linhas horizontais paralelas no mar
+      var waveCount = 10;
+      var waveYStart = coastYTop + 20;
+      var waveYEnd   = coastYBot - 15;
+      var waveGap = (waveYEnd - waveYStart) / waveCount;
+      for (var wv = 0; wv < waveCount; wv++) {
+        var wavY = waveYStart + wv * waveGap;
+        // Ondas se afastam na perspectiva: as mais distantes sao continuas
+        // e sutis, as perto sao segmentadas (dash)
+        var alpha = 0.3 + (wv / waveCount) * 0.5;
+        var dash = wv > waveCount / 2 ? '6 10' : '20 6';
+        svg += '<line x1="' + (coastXStart + 20) + '" y1="' + wavY.toFixed(1) +
+               '" x2="' + (coastXEnd - 15) + '" y2="' + wavY.toFixed(1) +
+               '" stroke="rgba(126,200,217,' + alpha.toFixed(2) + ')" stroke-width="0.9" ' +
+               'stroke-dasharray="' + dash + '"/>';
+      }
+
+      // Pequeno grupo de predios distantes NO MAR (pra sugerir ilha/costa oposta)
+      var farIslandX = coastXEnd - 180;
+      var farIslandY = coastYTop + 40;
+      var islandBuildings = [
+        { x: farIslandX,       w: 18, h: 50 },
+        { x: farIslandX + 20,  w: 22, h: 75 },
+        { x: farIslandX + 45,  w: 16, h: 42 },
+        { x: farIslandX + 65,  w: 25, h: 85 },
+        { x: farIslandX + 94,  w: 20, h: 62 },
+        { x: farIslandX + 118, w: 28, h: 92 },
+        { x: farIslandX + 150, w: 18, h: 48 },
+      ];
+      islandBuildings.forEach(function (ib) {
+        svg += '<rect x="' + ib.x + '" y="' + (farIslandY + (95 - ib.h)) +
+               '" width="' + ib.w + '" height="' + ib.h +
+               '" fill="rgba(5,15,22,0.95)" stroke="rgba(255,255,255,0.6)" stroke-width="0.9"/>';
+        // Umas tres janelinhas minusculas acesas
+        if (ib.h > 50) {
+          svg += '<rect x="' + (ib.x + 4) + '" y="' + (farIslandY + (95 - ib.h) + ib.h * 0.3) +
+                 '" width="3" height="4" fill="rgba(254,215,170,0.9)"/>';
+          svg += '<rect x="' + (ib.x + ib.w - 7) + '" y="' + (farIslandY + (95 - ib.h) + ib.h * 0.5) +
+                 '" width="3" height="4" fill="rgba(254,215,170,0.85)"/>';
+        }
+      });
+
+      // Textura de areia na praia (pontos aleatorios)
+      for (var sp = 0; sp < 40; sp++) {
+        var spX = coastXStart + 100 + seededRand(sp * 31.7) * (coastXEnd - coastXStart - 100);
+        var spY = coastYBot + 5 + seededRand(sp * 17.3) * 20;
+        svg += '<circle cx="' + spX.toFixed(1) + '" cy="' + spY.toFixed(1) +
+               '" r="0.8" fill="rgba(255,255,255,0.4)"/>';
+      }
+
+      return svg;
+    }
+
     function buildBuildingsSVG() {
       var parts = '';
+
+      // Litoral desenhado PRIMEIRO (fica no fundo, atras dos predios)
+      parts += buildCoastlineSVG();
 
       // Renderiza cada camada do fundo pra frente (z-order correto)
       LAYERS.forEach(function (layer, layerIdx) {
