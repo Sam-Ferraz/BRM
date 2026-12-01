@@ -33,19 +33,18 @@
     }
 
     /* ======================================================================
-       SCENE: o palco onde o cenario vive. Fica fixo cobrindo a viewport.
+       SCENE: fundo quase preto com toque de verde BRM — contraste maximo
+       com o wireframe branco dos predios (estilo arquitetonico/tech).
        ====================================================================== */
     .scene {
       position: fixed; inset: 0;
       overflow: hidden;
       z-index: 0;
       background: linear-gradient(180deg,
-        var(--sky-top) 0%,
-        var(--sky-mid) 28%,
-        var(--brand-mid) 52%,
-        var(--brand) 72%,
-        var(--sea) 88%,
-        #050d13 100%
+        #050f14 0%,
+        #061e24 35%,
+        #040a0e 70%,
+        #000000 100%
       );
     }
 
@@ -57,44 +56,25 @@
       position: absolute; inset: 0;
       overflow: hidden;
     }
-    /* METAFORA DO ELEVADOR: observador (voce) sobe. Os predios DESCEM
-       visualmente na tela — como quando voce esta num elevador real
-       olhando pela janela, o chao parece descer enquanto voce sobe.
-       Strip-1 visivel no inicio (predios ocupam a tela). Strip-2 esperando
-       ACIMA da viewport. Animation translateY(0 -> 100vh) DESCE ambas —
-       strip-1 sai por baixo, strip-2 toma o lugar dela. Loop seamless
-       simulando subida infinita do elevador. */
-    .skyline-layer {
-      position: absolute;
-      left: 0; right: 0; top: 0;
-      height: 200vh;
-      pointer-events: none;
-    }
-    .skyline-layer.near {
-      animation: elevator-ascend 42s linear infinite;
-      z-index: 2;
-    }
-    .skyline-layer.far {
-      animation: elevator-ascend 70s linear infinite;  /* mais lenta = parallax */
-      z-index: 1;
-      opacity: 0.55;
-      filter: blur(0.6px);
-    }
-    .skyline-layer.far .skyline-strip {
-      transform: scale(0.85);
-      transform-origin: bottom center;
-    }
-    @keyframes elevator-ascend {
-      from { transform: translateY(0); }
-      to   { transform: translateY(100vh); }   /* DESCE — voce sobe */
-    }
-    .skyline-strip {
+    /* ELEVADOR: UMA UNICA imagem alta (300vh) posicionada de forma que o
+       MEIO dos predios apareca na viewport no inicio. A imagem desce
+       conforme o elevador sobe, ate o TOPO dos predios aparecer. Depois
+       reinicia do meio. */
+    .skyline-stage {
       position: absolute;
       left: 0; right: 0;
-      height: 100vh;
+      top: -100vh;             /* comeca ancorada mostrando o MEIO do SVG */
+      height: 300vh;           /* imagem bem alta pra cobrir subida inteira */
+      animation: elevator-ride 50s linear infinite;
+      pointer-events: none;
     }
-    .skyline-strip.strip-1 { top: 0; }        /* visivel no inicio */
-    .skyline-strip.strip-2 { top: -100vh; }   /* ACIMA da viewport, esperando */
+    @keyframes elevator-ride {
+      from { transform: translateY(0); }      /* viewport mostra meio */
+      to   { transform: translateY(100vh); }  /* viewport mostra topo */
+    }
+    .skyline-stage svg {
+      width: 100%; height: 100%; display: block;
+    }
 
     /* Overlay de CLAREAMENTO: no terreo tudo escuro; no topo (nivel 3)
        o ceu de horizonte aparece claro e luminoso. */
@@ -487,16 +467,7 @@
 </head>
 <body data-level="0">
   <div class="scene">
-    <div class="skyline">
-      <div class="skyline-layer far">
-        <div class="skyline-strip strip-1" id="strip-far-1"></div>
-        <div class="skyline-strip strip-2" id="strip-far-2"></div>
-      </div>
-      <div class="skyline-layer near">
-        <div class="skyline-strip strip-1" id="strip-near-1"></div>
-        <div class="skyline-strip strip-2" id="strip-near-2"></div>
-      </div>
-    </div>
+    <div class="skyline-stage" id="skyline-stage"></div>
   </div>
   <div class="starfield"></div>
   <div class="clouds"></div>
@@ -923,218 +894,289 @@
 
   <script>
     /* ================================================================
-       SKYLINE RENDERER — gera os predios 3D com perspectiva e janelas
-       simetricas via SVG dinamico. Evita hard-coding manual de centenas
-       de coordenadas.
+       SKYLINE RENDERER — gera uma skyline WIREFRAME estilo arquitetonico
+       (inspirado em arte iStock/Slim3D) com perspectiva 3D em multiplas
+       camadas de profundidade.
        ================================================================ */
 
-    // Define cada predio com dimensoes basicas. Perspective = largura da
-    // face lateral visivel (em px no viewBox). Rooftop define o tipo de
-    // topo (flat/antenna/pyramid/stepped).
-    var SKYLINE = [
-      // [xLeft, width, height, perspective, rows, cols, rooftop]
-      { x:  30, w: 110, h: 540, p: 18, rows: 18, cols: 4, roof: 'antenna' },
-      { x: 170, w:  90, h: 620, p: 14, rows: 22, cols: 3, roof: 'flat'    },
-      { x: 280, w:  70, h: 440, p: 12, rows: 14, cols: 2, roof: 'stepped' },
-      { x: 370, w: 100, h: 680, p: 20, rows: 24, cols: 4, roof: 'pyramid' },
-      { x: 500, w:  80, h: 480, p: 14, rows: 16, cols: 3, roof: 'antenna' },
-      { x: 600, w:  90, h: 560, p: 16, rows: 20, cols: 3, roof: 'flat'    },
-      { x: 710, w: 100, h: 600, p: 18, rows: 22, cols: 4, roof: 'antenna' },
-      { x: 830, w:  80, h: 450, p: 14, rows: 15, cols: 3, roof: 'flat'    },
-      { x: 930, w:  95, h: 650, p: 18, rows: 23, cols: 3, roof: 'stepped' },
-      { x:1045, w:  70, h: 420, p: 12, rows: 14, cols: 2, roof: 'flat'    },
-      { x:1135, w: 105, h: 620, p: 20, rows: 22, cols: 4, roof: 'antenna' },
+    var CANVAS_W = 1600;
+    var CANVAS_H = 2400;  // altura 1.5x maior q largura — permite cobrir 300vh
+
+    // Deterministic random (mesma seed → mesma arte sempre)
+    function seededRand(seed) { var s = Math.sin(seed * 12.9898) * 43758.5453; return s - Math.floor(s); }
+
+    /* Define 3 CAMADAS de profundidade pra criar perspectiva real:
+       - background: predios menores, mais claros, no fundo (atmosfera)
+       - midground:  predios medios, pouco mais nitidos
+       - foreground: predios grandes, bem nitidos (primeiro plano) */
+    var LAYERS = [
+      {
+        name: 'background',
+        yBase: CANVAS_H * 0.60,     // base dos predios ~meio do canvas
+        scale: 0.55,                // metade do tamanho
+        stroke: 'rgba(255,255,255,0.32)',
+        strokeW: 0.6,
+        litThreshold: 0.88,          // poucas janelas acesas (longe)
+      },
+      {
+        name: 'midground',
+        yBase: CANVAS_H * 0.78,
+        scale: 0.78,
+        stroke: 'rgba(255,255,255,0.55)',
+        strokeW: 0.9,
+        litThreshold: 0.82,
+      },
+      {
+        name: 'foreground',
+        yBase: CANVAS_H * 1.0,       // base = chao do canvas
+        scale: 1.0,
+        stroke: 'rgba(255,255,255,0.85)',
+        strokeW: 1.2,
+        litThreshold: 0.75,
+      },
     ];
 
-    // Larguras do canvas SVG
-    var CANVAS_W = 1260;
-    var CANVAS_H = 900;
+    /* Define predios base (antes do scale/offset por camada). h/w em
+       unidades do canvas, cols/rows = grid de janelas. */
+    var BUILDINGS_BASE = [
+      // Foreground predios (primeiro plano) — grandes, variados
+      { x:  60, w: 140, h: 760, p: 22, cols: 5, rows: 24, roof: 'flat_tower'   },
+      { x: 220, w: 110, h: 920, p: 18, cols: 4, rows: 32, roof: 'antenna'      },
+      { x: 350, w:  90, h: 680, p: 16, cols: 3, rows: 22, roof: 'stepped'      },
+      { x: 460, w: 130, h: 880, p: 22, cols: 5, rows: 30, roof: 'tower_box'    },
+      { x: 610, w: 100, h: 740, p: 18, cols: 4, rows: 25, roof: 'flat'         },
+      { x: 730, w: 120, h: 980, p: 20, cols: 4, rows: 34, roof: 'antenna'      },
+      { x: 870, w:  85, h: 620, p: 14, cols: 3, rows: 20, roof: 'flat'         },
+      { x: 975, w: 140, h: 900, p: 24, cols: 5, rows: 30, roof: 'tower_box'    },
+      { x:1135, w: 110, h: 780, p: 20, cols: 4, rows: 26, roof: 'stepped'      },
+      { x:1265, w: 100, h: 720, p: 18, cols: 4, rows: 24, roof: 'flat'         },
+      { x:1385, w: 130, h: 950, p: 22, cols: 5, rows: 32, roof: 'antenna'      },
+    ];
 
-    // Deterministic random (seed por slot) pra algumas janelas acenderem.
-    function seededRand(seed) { var s = Math.sin(seed) * 10000; return s - Math.floor(s); }
+    // Perspective ratio — face lateral inclinada
+    var PERSP_Y_RATIO = 0.55;
 
-    function buildBuildingSVG(b, bIdx) {
-      var baseY = CANVAS_H;                     // chao do SVG
-      var topY  = baseY - b.h;                  // topo do predio
-      var x1    = b.x;
-      var x2    = b.x + b.w;
-      var px    = x2 + b.p;                     // extensao em perspectiva
-      var py    = topY - b.p * 0.55;
-      var pyBase= baseY - b.p * 0.55;
+    /**
+     * Desenha UM predio em estilo wireframe (linhas brancas, fill escuro):
+     *  - Face frontal (retangulo com janelas em grid)
+     *  - Face lateral em perspectiva (paralelogramo mais escuro)
+     *  - Topo em perspectiva (paralelogramo)
+     *  - Janelas em grid denso simetrico; algumas acesas (glow)
+     *  - Linhas horizontais marcando andares
+     *  - Rooftop variado (antenna/stepped/tower_box/flat_tower/flat)
+     *
+     * offsetX/offsetY aplicam translacao; scale aplica escala uniforme.
+     * strokeColor/strokeW ajustam intensidade da linha (mais fraco = mais
+     * fundo = sensacao de profundidade).
+     */
+    function buildBuildingSVG(b, bIdx, opts) {
+      var sc = opts.scale;
+      var off = opts.offsetX || 0;
+      var oy = opts.offsetY || 0;
+      var stroke = opts.stroke;
+      var sw = opts.strokeW;
+      var litTh = opts.litThreshold;
 
-      // --- Face frontal (fill concreto escuro) ---
-      var front = '<rect x="' + x1 + '" y="' + topY + '" width="' + b.w + '" height="' + b.h +
-                  '" fill="rgba(6,30,36,0.78)" stroke="rgba(255,255,255,0.78)" stroke-width="1.4"/>';
+      // Coordenadas finais apos scale + translate
+      var x1 = off + b.x * sc;
+      var w  = b.w * sc;
+      var h  = b.h * sc;
+      var p  = b.p * sc;
+      var baseY = oy;                // base vai pra Y = offsetY
+      var topY  = baseY - h;
+      var x2    = x1 + w;
+      var px    = x2 + p;
+      var py    = topY - p * PERSP_Y_RATIO;
+      var pyBase= baseY - p * PERSP_Y_RATIO;
 
-      // --- Face lateral em perspectiva (sombra forte) ---
-      var side = '<polygon points="' +
-                 x2    + ',' + topY   + ' ' +
-                 px    + ',' + py     + ' ' +
-                 px    + ',' + pyBase + ' ' +
-                 x2    + ',' + baseY  +
-                 '" fill="rgba(0,0,0,0.65)" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>';
+      var svg = '';
 
-      // Textura da face lateral — linhas verticais discretas simulando
-      // seccao de andares em perfil
-      var sideTexture = '';
-      var sideSlices = 18;
-      for (var sl = 1; sl < sideSlices; sl++) {
-        var sideY = topY + (b.h / sideSlices) * sl;
-        var sideYperspective = sideY - b.p * 0.55;
-        sideTexture += '<line x1="' + x2 + '" y1="' + sideY.toFixed(1) +
-                       '" x2="' + px + '" y2="' + sideYperspective.toFixed(1) +
-                       '" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>';
+      // Face lateral (atras na z-order)
+      svg += '<polygon points="' +
+             x2 + ',' + topY.toFixed(1) + ' ' +
+             px + ',' + py.toFixed(1) + ' ' +
+             px + ',' + pyBase.toFixed(1) + ' ' +
+             x2 + ',' + baseY.toFixed(1) +
+             '" fill="rgba(0,0,0,0.75)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+
+      // Linhas horizontais na face lateral (secoes de andares em perfil)
+      var lateralLines = Math.max(10, Math.floor(b.rows * sc * 0.6));
+      for (var sl = 1; sl < lateralLines; sl++) {
+        var ySide = topY + (h / lateralLines) * sl;
+        var yPerspSide = ySide - p * PERSP_Y_RATIO;
+        svg += '<line x1="' + x2.toFixed(1) + '" y1="' + ySide.toFixed(1) +
+               '" x2="' + px.toFixed(1) + '" y2="' + yPerspSide.toFixed(1) +
+               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.4).toFixed(2) + '"/>';
       }
 
-      // --- Topo em perspectiva ---
-      var top = '<polygon points="' +
-                x1 + ',' + topY + ' ' +
-                x2 + ',' + topY + ' ' +
-                px + ',' + py   + ' ' +
-                (x1 + b.p) + ',' + py +
-                '" fill="rgba(0,0,0,0.75)" stroke="rgba(255,255,255,0.55)" stroke-width="1"/>';
+      // Topo em perspectiva
+      svg += '<polygon points="' +
+             x1 + ',' + topY.toFixed(1) + ' ' +
+             x2 + ',' + topY.toFixed(1) + ' ' +
+             px + ',' + py.toFixed(1) + ' ' +
+             (x1 + p) + ',' + py.toFixed(1) +
+             '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
 
-      // --- Janelas em grid simetrico ---
-      var marginSide = 10;
-      var marginTop  = 14;
-      var gapX = 5;
-      var gapY = 5;
-      var winW = (b.w - 2*marginSide - (b.cols - 1) * gapX) / b.cols;
-      var winH = (b.h - 2*marginTop  - (b.rows - 1) * gapY) / b.rows;
+      // Face frontal
+      svg += '<rect x="' + x1 + '" y="' + topY.toFixed(1) +
+             '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) +
+             '" fill="rgba(0,0,0,0.85)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
 
-      // --- Linhas horizontais separando andares (desenhadas ATRAS das janelas,
-      //     aparecem no espaco entre janelas = sensacao de andares distintos)
-      var floors = '';
+      // --- Janelas em grid denso simetrico ---
+      var marginSide = 6 * sc;
+      var marginTop  = 10 * sc;
+      var gap = 2.5 * sc;
+      var winW = (w - 2 * marginSide - (b.cols - 1) * gap) / b.cols;
+      var winH = (h - 2 * marginTop  - (b.rows - 1) * gap) / b.rows;
+
+      // Linhas horizontais no espaco entre andares (ANTES das janelas,
+      // ficam visiveis nos gaps)
       for (var fr = 1; fr < b.rows; fr++) {
-        var fy = topY + marginTop + fr * winH + (fr - 1) * gapY + gapY / 2;
-        floors += '<line x1="' + x1 + '" y1="' + fy.toFixed(1) +
-                  '" x2="' + x2 + '" y2="' + fy.toFixed(1) +
-                  '" stroke="rgba(255,255,255,0.13)" stroke-width="0.6"/>';
+        var fy = topY + marginTop + fr * winH + (fr - 1) * gap + gap / 2;
+        svg += '<line x1="' + x1 + '" y1="' + fy.toFixed(1) +
+               '" x2="' + x2 + '" y2="' + fy.toFixed(1) +
+               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.3).toFixed(2) + '"/>';
       }
 
-      // --- Mini quadradinhos de textura nas colunas de PAREDE entre janelas.
-      //     Vertical stripes com pequenos dashes (simula azulejo/estrutura).
-      var wallTexture = '';
-      for (var wc = 0; wc < b.cols - 1; wc++) {
-        var wallX = x1 + marginSide + (wc + 1) * winW + wc * gapX + gapX / 2;
-        // sequencia de pequenos tracinhos verticais
-        for (var ty = topY + marginTop; ty < baseY - marginTop; ty += 6) {
-          wallTexture += '<rect x="' + (wallX - 0.6) + '" y="' + ty.toFixed(1) +
-                         '" width="1.2" height="3" fill="rgba(255,255,255,0.1)"/>';
-        }
+      // Colunas verticais entre janelas
+      for (var wc = 1; wc < b.cols; wc++) {
+        var wcx = x1 + marginSide + wc * winW + (wc - 1) * gap + gap / 2;
+        svg += '<line x1="' + wcx.toFixed(1) + '" y1="' + topY.toFixed(1) +
+               '" x2="' + wcx.toFixed(1) + '" y2="' + baseY.toFixed(1) +
+               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.3).toFixed(2) + '"/>';
       }
-      // Faixas verticais das bordas (laterais) — colunas estruturais
-      wallTexture += '<rect x="' + x1 + '" y="' + topY + '" width="4" height="' + b.h +
-                     '" fill="rgba(255,255,255,0.06)"/>';
-      wallTexture += '<rect x="' + (x2 - 4) + '" y="' + topY + '" width="4" height="' + b.h +
-                     '" fill="rgba(255,255,255,0.06)"/>';
 
-      // --- Janelas (com esquadria interna 2x1) ---
-      var windows = '';
+      // Janelas (algumas acesas)
       for (var r = 0; r < b.rows; r++) {
         for (var c = 0; c < b.cols; c++) {
-          var wx = x1 + marginSide + c * (winW + gapX);
-          var wy = topY + marginTop + r * (winH + gapY);
-          var lit = seededRand(bIdx * 100 + r * b.cols + c);
-
-          // Caixa da janela — moldura exterior
-          var fillColor, fillOpacity, glow;
-          if (lit > 0.82) {
-            // ACESA amarelo quente
-            fillColor = 'rgba(254,215,170,0.92)'; fillOpacity = '0.9';
-            glow = '<rect x="' + (wx - 1).toFixed(1) + '" y="' + (wy - 1).toFixed(1) +
-                   '" width="' + (winW + 2).toFixed(1) + '" height="' + (winH + 2).toFixed(1) +
-                   '" fill="rgba(254,215,170,0.25)" filter="url(#glow)"/>';
-          } else if (lit > 0.75) {
-            // ACESA ciano frio
-            fillColor = 'rgba(34,211,238,0.75)'; fillOpacity = '0.8';
-            glow = '<rect x="' + (wx - 1).toFixed(1) + '" y="' + (wy - 1).toFixed(1) +
-                   '" width="' + (winW + 2).toFixed(1) + '" height="' + (winH + 2).toFixed(1) +
-                   '" fill="rgba(34,211,238,0.2)" filter="url(#glow)"/>';
+          var wx = x1 + marginSide + c * (winW + gap);
+          var wy = topY + marginTop + r * (winH + gap);
+          var lit = seededRand(bIdx * 1000 + r * b.cols + c + Math.floor(sc * 100));
+          if (lit > litTh + 0.1) {
+            // AMARELO quente — glow
+            svg += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
+                   '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
+                   '" fill="rgba(254,215,170,0.9)" opacity="0.88" filter="url(#glow)"/>';
+          } else if (lit > litTh) {
+            // CIANO frio
+            svg += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
+                   '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
+                   '" fill="rgba(34,211,238,0.6)" opacity="0.78"/>';
           } else {
-            // APAGADA — fill escuro + stroke claro
-            fillColor = 'rgba(14,45,55,0.6)'; fillOpacity = '0.85'; glow = '';
+            // APAGADA — somente outline
+            svg += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
+                   '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
+                   '" fill="none" stroke="' + stroke + '" stroke-width="' + (sw * 0.3).toFixed(2) + '"/>';
           }
-
-          windows += glow;
-          windows += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
-                     '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
-                     '" fill="' + fillColor + '" stroke="rgba(255,255,255,0.55)" stroke-width="0.6"/>';
-          // Esquadria interna (divisao vertical no meio da janela)
-          var midWinX = wx + winW / 2;
-          windows += '<line x1="' + midWinX.toFixed(1) + '" y1="' + wy.toFixed(1) +
-                     '" x2="' + midWinX.toFixed(1) + '" y2="' + (wy + winH).toFixed(1) +
-                     '" stroke="rgba(255,255,255,0.35)" stroke-width="0.4"/>';
-          // Esquadria horizontal (meio) — linha fina dividindo a janela
-          var midWinY = wy + winH / 2;
-          windows += '<line x1="' + wx.toFixed(1) + '" y1="' + midWinY.toFixed(1) +
-                     '" x2="' + (wx + winW).toFixed(1) + '" y2="' + midWinY.toFixed(1) +
-                     '" stroke="rgba(255,255,255,0.25)" stroke-width="0.3"/>';
         }
       }
 
-      // --- Rooftop detalhes ---
-      var rooftop = '';
+      // --- Rooftop ---
       var midX = (x1 + x2) / 2;
       if (b.roof === 'antenna') {
-        rooftop += '<line x1="' + midX + '" y1="' + topY + '" x2="' + midX + '" y2="' + (topY - 42) +
-                   '" stroke="rgba(255,255,255,0.75)" stroke-width="1.2"/>';
-        rooftop += '<circle cx="' + midX + '" cy="' + (topY - 44) + '" r="3" fill="rgba(239,68,68,0.95)">' +
-                   '<animate attributeName="opacity" values="1;0.3;1" dur="2s" repeatCount="indefinite"/>' +
-                   '</circle>';
-        // Base da antena — pequena plataforma
-        rooftop += '<rect x="' + (midX - 8) + '" y="' + (topY - 6) + '" width="16" height="6" ' +
-                   'fill="rgba(0,0,0,0.6)" stroke="rgba(255,255,255,0.5)" stroke-width="0.8"/>';
-      } else if (b.roof === 'pyramid') {
-        rooftop += '<polygon points="' + x1 + ',' + topY + ' ' + midX + ',' + (topY - 38) + ' ' + x2 + ',' + topY +
-                   '" fill="rgba(0,0,0,0.7)" stroke="rgba(255,255,255,0.75)" stroke-width="1"/>';
-        // antena no cume da piramide
-        rooftop += '<line x1="' + midX + '" y1="' + (topY - 38) + '" x2="' + midX + '" y2="' + (topY - 55) +
-                   '" stroke="rgba(255,255,255,0.7)" stroke-width="0.8"/>';
+        svg += '<line x1="' + midX + '" y1="' + topY.toFixed(1) +
+               '" x2="' + midX + '" y2="' + (topY - 55 * sc).toFixed(1) +
+               '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+        svg += '<circle cx="' + midX + '" cy="' + (topY - 58 * sc).toFixed(1) +
+               '" r="' + (2.5 * sc).toFixed(1) + '" fill="rgba(239,68,68,0.92)">' +
+               '<animate attributeName="opacity" values="1;0.2;1" dur="2.4s" repeatCount="indefinite"/>' +
+               '</circle>';
+        // Suporte
+        svg += '<rect x="' + (midX - 10 * sc).toFixed(1) + '" y="' + (topY - 8 * sc).toFixed(1) +
+               '" width="' + (20 * sc).toFixed(1) + '" height="' + (8 * sc).toFixed(1) +
+               '" fill="rgba(0,0,0,0.85)" stroke="' + stroke + '" stroke-width="' + (sw * 0.7).toFixed(2) + '"/>';
       } else if (b.roof === 'stepped') {
-        var step1 = b.w * 0.65, step2 = b.w * 0.35;
-        var sx1 = x1 + (b.w - step1) / 2;
-        var sx2 = x1 + (b.w - step2) / 2;
-        rooftop += '<rect x="' + sx1 + '" y="' + (topY - 14) + '" width="' + step1 + '" height="14" ' +
-                   'fill="rgba(0,0,0,0.6)" stroke="rgba(255,255,255,0.6)" stroke-width="0.8"/>';
-        rooftop += '<rect x="' + sx2 + '" y="' + (topY - 26) + '" width="' + step2 + '" height="12" ' +
-                   'fill="rgba(0,0,0,0.65)" stroke="rgba(255,255,255,0.65)" stroke-width="0.8"/>';
-        // Mini antena no topo
-        rooftop += '<line x1="' + midX + '" y1="' + (topY - 26) + '" x2="' + midX + '" y2="' + (topY - 42) +
-                   '" stroke="rgba(255,255,255,0.65)" stroke-width="0.8"/>';
+        var s1 = w * 0.7, s2 = w * 0.45, s3 = w * 0.22;
+        svg += '<rect x="' + (x1 + (w - s1) / 2).toFixed(1) + '" y="' + (topY - 15 * sc).toFixed(1) +
+               '" width="' + s1.toFixed(1) + '" height="' + (15 * sc).toFixed(1) +
+               '" fill="rgba(0,0,0,0.85)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+        svg += '<rect x="' + (x1 + (w - s2) / 2).toFixed(1) + '" y="' + (topY - 30 * sc).toFixed(1) +
+               '" width="' + s2.toFixed(1) + '" height="' + (15 * sc).toFixed(1) +
+               '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+        svg += '<rect x="' + (x1 + (w - s3) / 2).toFixed(1) + '" y="' + (topY - 50 * sc).toFixed(1) +
+               '" width="' + s3.toFixed(1) + '" height="' + (20 * sc).toFixed(1) +
+               '" fill="rgba(0,0,0,0.95)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+      } else if (b.roof === 'tower_box') {
+        // caixa menor em cima + grid de janelas
+        var tw = w * 0.5, th = h * 0.1;
+        var tx = x1 + (w - tw) / 2;
+        var ty = topY - th;
+        svg += '<rect x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) +
+               '" width="' + tw.toFixed(1) + '" height="' + th.toFixed(1) +
+               '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+        // janelinhas internas
+        var subRows = 5, subCols = 3;
+        var sgap = 2 * sc;
+        var sWinW = (tw - 2 * sgap - (subCols - 1) * sgap) / subCols;
+        var sWinH = (th - 2 * sgap - (subRows - 1) * sgap) / subRows;
+        for (var sr = 0; sr < subRows; sr++) {
+          for (var sc2 = 0; sc2 < subCols; sc2++) {
+            svg += '<rect x="' + (tx + sgap + sc2 * (sWinW + sgap)).toFixed(1) +
+                   '" y="' + (ty + sgap + sr * (sWinH + sgap)).toFixed(1) +
+                   '" width="' + sWinW.toFixed(1) + '" height="' + sWinH.toFixed(1) +
+                   '" fill="none" stroke="' + stroke + '" stroke-width="' + (sw * 0.3).toFixed(2) + '"/>';
+          }
+        }
+      } else if (b.roof === 'flat_tower') {
+        // base chata + torre fina alta
+        var tw2 = w * 0.3;
+        var th2 = h * 0.08;
+        svg += '<rect x="' + (x1 + (w - tw2) / 2).toFixed(1) + '" y="' + (topY - th2).toFixed(1) +
+               '" width="' + tw2.toFixed(1) + '" height="' + th2.toFixed(1) +
+               '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+        svg += '<line x1="' + midX + '" y1="' + (topY - th2).toFixed(1) +
+               '" x2="' + midX + '" y2="' + (topY - th2 - 30 * sc).toFixed(1) +
+               '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
       } else {
-        // flat — borda superior destacada
-        rooftop += '<rect x="' + x1 + '" y="' + topY + '" width="' + b.w + '" height="4" ' +
-                   'fill="rgba(0,0,0,0.5)" stroke="rgba(255,255,255,0.4)" stroke-width="0.6"/>';
+        // flat — borda superior + beiral
+        svg += '<rect x="' + (x1 - 3 * sc) + '" y="' + topY.toFixed(1) +
+               '" width="' + (w + 6 * sc).toFixed(1) + '" height="' + (4 * sc).toFixed(1) +
+               '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
       }
 
-      // Z-order: lateral/textura atras, topo, frontal, floors, walls, janelas, rooftop
-      return side + sideTexture + top + front + floors + wallTexture + windows + rooftop;
+      return svg;
     }
 
     function buildBuildingsSVG() {
-      var parts = SKYLINE.map(buildBuildingSVG).join('');
-      // Filtro de glow pras janelas acesas vazarem luz sutil
+      var parts = '';
+
+      // Renderiza cada camada do fundo pra frente (z-order correto)
+      LAYERS.forEach(function (layer, layerIdx) {
+        var layerOpts = {
+          scale: layer.scale,
+          offsetX: 0,
+          offsetY: layer.yBase,
+          stroke: layer.stroke,
+          strokeW: layer.strokeW,
+          litThreshold: layer.litThreshold,
+        };
+        BUILDINGS_BASE.forEach(function (b, bIdx) {
+          // offset lateral por camada pra criar variacao de posicao (nao
+          // ficar predios identicos repetidos). Camada far: desloca horizontal.
+          var dx = (layerIdx * 70) % 180;  // 0, 70, 140
+          var buildingOpts = Object.assign({}, layerOpts, { offsetX: dx * (1 - layer.scale) });
+          parts += buildBuildingSVG(b, bIdx + layerIdx * 100, buildingOpts);
+        });
+      });
+
+      // Filtro de glow pras janelas acesas vazarem luz
       var defs =
         '<defs>' +
           '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%">' +
-            '<feGaussianBlur stdDeviation="3" result="coloredBlur"/>' +
+            '<feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>' +
             '<feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>' +
           '</filter>' +
         '</defs>';
-      return '<svg viewBox="0 0 ' + CANVAS_W + ' ' + CANVAS_H + '" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">' +
+
+      return '<svg viewBox="0 0 ' + CANVAS_W + ' ' + CANVAS_H +
+             '" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">' +
              defs + parts +
              '</svg>';
     }
 
-    // Renderiza a skyline nas 4 strips (2 camadas x 2 strips cada)
-    // Mesmo SVG em todas — far fica blurred/menor via CSS, near fica nitido
     (function initSkyline() {
-      var svg = buildBuildingsSVG();
-      ['strip-far-1', 'strip-far-2', 'strip-near-1', 'strip-near-2'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) el.innerHTML = svg;
-      });
+      var stage = document.getElementById('skyline-stage');
+      if (stage) stage.innerHTML = buildBuildingsSVG();
     })();
 
     /* ================================================================
