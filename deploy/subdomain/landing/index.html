@@ -212,23 +212,7 @@
           #b7bcc1 55%,
           #c9ced3 100%);
     }
-    /* Linha vertical CENTRAL — simula o encontro das duas portas do elevador */
-    .elevator::before {
-      content: '';
-      position: absolute;
-      top: 0; bottom: 0; left: 50%;
-      width: 2px;
-      background:
-        linear-gradient(180deg,
-          rgba(0,0,0,0.35) 0%,
-          rgba(0,0,0,0.18) 50%,
-          rgba(0,0,0,0.35) 100%);
-      transform: translateX(-1px);
-      box-shadow: 0 0 2px rgba(255,255,255,0.3);
-      z-index: 1;
-      pointer-events: none;
-    }
-    /* Molduras laterais (quase invisiveis — soh reforcam o volume) */
+    /* Molduras laterais (reforcam o volume metalico sem portas) */
     .elevator::after {
       content: '';
       position: absolute;
@@ -243,36 +227,8 @@
       border-radius: 12px;
     }
 
-    /* Display LED do indicador de andar — soh seta subindo, sem numero */
-    .elevator-display {
-      position: absolute;
-      top: 10px; left: 50%;
-      transform: translateX(-50%);
-      z-index: 4;
-      width: 44px; height: 26px;
-      background: linear-gradient(180deg, #0a0f14 0%, #0f1a22 100%);
-      border-radius: 6px;
-      border: 1.5px solid #4b5563;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow:
-        inset 0 1px 2px rgba(255,255,255,0.12),
-        0 2px 5px rgba(0,0,0,0.35);
-    }
-    .elevator-display .arrow-up {
-      width: 0; height: 0;
-      border-left: 8px solid transparent;
-      border-right: 8px solid transparent;
-      border-bottom: 11px solid #10b981;
-      filter: drop-shadow(0 0 5px rgba(16,185,129,0.9));
-      animation: led-blink 2s ease-in-out infinite;
-    }
-    @keyframes led-blink {
-      0%, 100% { opacity: 1;   filter: drop-shadow(0 0 5px rgba(16,185,129,0.9)); }
-      50%      { opacity: 0.45;filter: drop-shadow(0 0 2px rgba(16,185,129,0.4)); }
-    }
-
     .elevator-body {
-      padding: 52px 28px 36px;    /* top maior pra dar espaco ao display LED */
+      padding: 36px 28px;
       position: relative; z-index: 2;
     }
 
@@ -553,11 +509,6 @@
 
   <main>
     <div class="elevator" id="elevator">
-      <!-- Elementos visuais que fazem a caixa parecer um elevador real -->
-      <div class="elevator-display" aria-hidden="true">
-        <span class="arrow-up"></span>
-      </div>
-
       <div class="elevator-body">
         <!-- ================= VIEW HERO ================= -->
         <div class="view active" id="view-hero">
