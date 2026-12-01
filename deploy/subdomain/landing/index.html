@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>BRM — Business Relationship Management</title>
-  <meta name="description" content="CRM imobiliário com IA integrada. Monte o seu em 2 minutos." />
+  <meta name="description" content="Muito mais que apenas gestão de clientes e produto, um CRM com gestão de negócio." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -15,303 +15,129 @@
       --brand-mid: #0c343d;
       --brand-glow: #1a5f70;
       --accent: #10b981;
+      --accent-dark: #059669;
       --accent-cyan: #22d3ee;
-      --sky-top: #7ec8d9;
-      --sky-mid: #4fa5bf;
-      --sea: #0a1f2e;
       --text: #0a1a1f;
       --text-light: #e6f4f1;
       --text-dim: #6a7c87;
+      --surface: #f8fafc;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
     }
-    html, body {
+    html { scroll-behavior: smooth; }
+    body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-      background: var(--brand);
-      color: var(--text-light);
-      overflow: hidden;
+      background: #ffffff;
+      color: var(--text);
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
-      height: 100vh;
+      overflow-x: hidden;
     }
 
-    /* ======================================================================
-       SCENE: fundo quase preto com toque de verde BRM — contraste maximo
-       com o wireframe branco dos predios (estilo arquitetonico/tech).
-       ====================================================================== */
-    .scene {
-      position: fixed; inset: 0;
-      overflow: hidden;
-      z-index: 0;
-      background: linear-gradient(180deg,
-        #050f14 0%,
-        #061e24 35%,
-        #040a0e 70%,
-        #000000 100%
-      );
+    /* ======================= TOPBAR FIXO ======================= */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0;
+      z-index: 50;
+      padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(6,30,36,0.85);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
     }
+    .topbar-logo { height: 28px; }
+    .topbar-right { display: flex; gap: 12px; align-items: center; }
+    .topbar-link {
+      color: rgba(255,255,255,0.75); text-decoration: none; font-size: 14px;
+      padding: 8px 14px; border-radius: 999px;
+      transition: all 0.2s;
+    }
+    .topbar-link:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .topbar-cta {
+      color: #fff; text-decoration: none; font-size: 14px; font-weight: 600;
+      padding: 10px 20px; border-radius: 999px;
+      background: var(--accent);
+      transition: all 0.2s;
+    }
+    .topbar-cta:hover { background: var(--accent-dark); }
 
-    /* SKYLINE: duas camadas com velocidades diferentes (parallax) subindo
-       infinitamente. Cada camada tem 2 strips empilhadas pra loop seamless.
-       Direcao = SEMPRE de baixo pra cima. Quando a strip de cima sai da
-       viewport, a de baixo ja ocupa o lugar — reinicio invisivel. */
-    .skyline {
-      position: absolute; inset: 0;
-      overflow: hidden;
-    }
-    /* ELEVADOR: estado INICIAL enquadra a regiao media-alta dos predios
-       (como na referencia que o Sam mandou). Conforme a animacao progride
-       150vh, a cena sobe revelando topos de predios + ceu. Loop infinito
-       reinicia nesta mesma posicao inicial. */
-    .skyline-stage {
-      position: absolute;
-      left: 0; right: 0;
-      top: -100vh;             /* enquadra meio-alto dos predios inicialmente */
-      height: 300vh;
-      pointer-events: none;
-      animation: elevator-ride 50s linear infinite;
-    }
-    @keyframes elevator-ride {
-      from { transform: translateY(0); }        /* predios dominando a viewport */
-      to   { transform: translateY(150vh); }    /* ceu + topos revelados */
-    }
-    .skyline-stage svg {
-      width: 100%; height: 100%; display: block;
-    }
-
-    /* Overlay de CLAREAMENTO: no terreo tudo escuro; no topo (nivel 3)
-       o ceu de horizonte aparece claro e luminoso. */
-    .clearance {
-      position: fixed; inset: 0; z-index: 1;
-      pointer-events: none;
+    /* ======================= HERO ======================= */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 100px 24px 60px;
       background:
         linear-gradient(180deg,
-          rgba(255,210,150,0) 0%,
-          rgba(255,210,150,0) 60%,
-          rgba(6,30,36,0.55) 100%);
-      transition: background 2s ease, opacity 2s ease;
+          #050f14 0%,
+          #061e24 40%,
+          #040a0e 80%,
+          #000 100%);
+      overflow: hidden;
     }
-    /* Terreo: overlay bem escuro */
-    body[data-level="0"] .clearance {
-      background: linear-gradient(180deg,
-        rgba(0,0,0,0.25) 0%,
-        rgba(6,30,36,0.5) 70%,
-        rgba(6,30,36,0.75) 100%);
-    }
-    /* Nivel 1: alivia */
-    body[data-level="1"] .clearance {
-      background: linear-gradient(180deg,
-        rgba(0,0,0,0.12) 0%,
-        rgba(6,30,36,0.3) 70%,
-        rgba(6,30,36,0.5) 100%);
-    }
-    /* Nivel 2: ceu comeca a aquecer */
-    body[data-level="2"] .clearance {
-      background: linear-gradient(180deg,
-        rgba(255,180,100,0.1) 0%,
-        rgba(126,200,217,0.05) 50%,
-        rgba(6,30,36,0.25) 100%);
-    }
-    /* Nivel 3: horizonte DOURADO, ceu luminoso, atmosfera amanhecer */
-    body[data-level="3"] .clearance {
-      background: linear-gradient(180deg,
-        rgba(255,235,205,0.35) 0%,
-        rgba(255,180,100,0.2) 30%,
-        rgba(126,200,217,0.08) 60%,
-        transparent 100%);
-    }
-
-    /* Estrelas / pontos de luz no ceu alto — fixo, nao sobe junto com a skyline */
-    .starfield {
-      position: fixed;
-      top: 0; left: 0; right: 0; height: 40%;
+    /* Skyline estatico atras — ocupa a hero inteira */
+    .hero-skyline {
+      position: absolute; inset: 0;
       pointer-events: none; z-index: 0;
-      background-image:
-        radial-gradient(1px 1px at 12% 20%, rgba(255,255,255,0.8), transparent),
-        radial-gradient(1px 1px at 28% 60%, rgba(255,255,255,0.6), transparent),
-        radial-gradient(1px 1px at 41% 10%, rgba(255,255,255,0.7), transparent),
-        radial-gradient(1.5px 1.5px at 55% 45%, rgba(255,255,255,0.9), transparent),
-        radial-gradient(1px 1px at 67% 25%, rgba(255,255,255,0.5), transparent),
-        radial-gradient(1px 1px at 72% 70%, rgba(255,255,255,0.8), transparent),
-        radial-gradient(1.5px 1.5px at 85% 15%, rgba(255,255,255,0.7), transparent),
-        radial-gradient(1px 1px at 92% 55%, rgba(255,255,255,0.6), transparent),
-        radial-gradient(1px 1px at 19% 80%, rgba(255,255,255,0.4), transparent),
-        radial-gradient(1px 1px at 48% 85%, rgba(255,255,255,0.5), transparent);
-      opacity: 0.65;
-      animation: twinkle 4s ease-in-out infinite;
+      opacity: 0.9;
     }
-    @keyframes twinkle {
-      0%, 100% { opacity: 0.4; }
-      50%      { opacity: 0.75; }
+    .hero-skyline svg { width: 100%; height: 100%; display: block; }
+    /* Vinheta sutil pra legibilidade do conteudo central */
+    .hero::after {
+      content: '';
+      position: absolute; inset: 0;
+      z-index: 1; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 50%, transparent 20%, rgba(0,0,0,0.6) 100%);
     }
 
-    /* Nuvens finas no ceu — fixo */
-    .clouds {
-      position: fixed;
-      top: 4%; left: 0; right: 0; height: 100px;
-      pointer-events: none; z-index: 0;
-      background:
-        radial-gradient(ellipse at 15% 50%, rgba(126,200,217,0.25) 0%, transparent 50%),
-        radial-gradient(ellipse at 45% 30%, rgba(255,255,255,0.2) 0%, transparent 50%),
-        radial-gradient(ellipse at 72% 60%, rgba(126,200,217,0.2) 0%, transparent 50%),
-        radial-gradient(ellipse at 90% 40%, rgba(255,255,255,0.15) 0%, transparent 50%);
-      filter: blur(14px);
-    }
-
-    /* SVG dos predios ocupa a strip inteira. Renderizado programaticamente
-       pelo JS (buildBuildingsSVG) pra ter janelas simetricas e perspectiva 3D. */
-    .skyline-strip svg {
-      width: 100%; height: 100%; display: block;
-    }
-
-    /* ======================================================================
-       MAIN + ELEVADOR: caixa SEMPRE no centro. Quem se move e a cena atras.
-       ====================================================================== */
-    main {
-      position: relative; z-index: 2;
-      min-height: 100vh;
-      display: flex; justify-content: center; align-items: center;
-      padding: 24px;
-    }
+    /* Caixa do ELEVADOR */
     .elevator {
       position: relative; z-index: 2;
-      max-width: 480px; width: 100%;
-      color: var(--text);
+      max-width: 520px; width: 100%;
       border-radius: 20px;
-      box-shadow:
-        0 30px 80px rgba(0,0,0,0.5),
-        0 0 0 1px rgba(255,255,255,0.08),
-        inset 0 2px 0 rgba(255,255,255,0.9);
       overflow: hidden;
-      transition: max-width 0.6s ease;
-      /* FUNDO: branco com efeitos sutis — glow colorido + brilho superior */
+      box-shadow: 0 30px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08);
       background:
-        /* 1. Glow verde-agua suave no topo centro (brilho da marca) */
-        radial-gradient(ellipse at 50% -10%,
-          rgba(16,185,129,0.14) 0%,
-          rgba(34,211,238,0.06) 30%,
-          transparent 60%),
-        /* 2. Highlight branco no topo (iluminacao suave) */
-        linear-gradient(180deg,
-          rgba(255,255,255,1) 0%,
-          rgba(255,255,255,0.95) 50%,
-          rgba(248,250,252,1) 100%);
+        radial-gradient(ellipse at 50% -10%, rgba(16,185,129,0.14) 0%, rgba(34,211,238,0.06) 30%, transparent 60%),
+        linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
     }
-    /* Faixa verde-agua decorativa no topo da caixa (acento visual) */
     .elevator::before {
       content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0; height: 3px;
-      background: linear-gradient(90deg,
-        transparent 0%,
-        var(--accent) 25%,
-        var(--accent-cyan) 50%,
-        var(--accent) 75%,
-        transparent 100%);
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, transparent 0%, var(--accent) 25%, var(--accent-cyan) 50%, var(--accent) 75%, transparent 100%);
       opacity: 0.85;
-      z-index: 3;
       animation: top-shimmer 4s ease-in-out infinite;
     }
     @keyframes top-shimmer {
-      0%, 100% { opacity: 0.65; }
-      50%      { opacity: 1; }
+      0%, 100% { opacity: 0.65; } 50% { opacity: 1; }
     }
-    /* Brilho orbital sutil atras do conteudo */
-    .elevator::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(circle at 20% 80%, rgba(34,211,238,0.07) 0%, transparent 35%),
-        radial-gradient(circle at 80% 20%, rgba(16,185,129,0.08) 0%, transparent 35%);
-      pointer-events: none;
-      z-index: 1;
-      border-radius: 20px;
-    }
+    .elevator-body { padding: 44px 32px; text-align: center; }
+    .brm-logo { margin-bottom: 20px; }
+    .brm-logo img { height: 52px; width: auto; }
 
-    .elevator-body {
-      padding: 36px 28px;
-      position: relative; z-index: 2;
-    }
-
-    /* Botao "Quero evolução" com seta ↑ — estilo de botao de elevador */
-    .btn-evolve {
-      width: 100%;
-      background: #0a1a1f;
-      color: #ffffff;
-      border: none; border-radius: 12px;
-      padding: 16px;
-      font-family: inherit; font-size: 15px; font-weight: 700;
-      cursor: pointer;
-      display: flex; align-items: center; justify-content: center; gap: 12px;
-      transition: all 0.2s;
-      position: relative;
-      box-shadow: 0 6px 16px rgba(10,26,31,0.3);
-    }
-    .btn-evolve:hover {
-      background: var(--accent);
-      transform: translateY(-2px);
-      box-shadow: 0 10px 24px rgba(16,185,129,0.4);
-    }
-    .btn-evolve .arrow {
-      width: 0; height: 0;
-      border-left: 10px solid transparent;
-      border-right: 10px solid transparent;
-      border-bottom: 14px solid currentColor;
-      animation: arrow-nudge 2s ease-in-out infinite;
-    }
-    @keyframes arrow-nudge {
-      0%, 100% { transform: translateY(0); }
-      50%      { transform: translateY(-4px); }
-    }
-
-    /* Logo central */
-    .brm-logo {
-      display: flex; align-items: center; justify-content: center;
-      margin: 36px 0 20px;
-    }
-    .brm-logo img {
-      height: 48px; width: auto; display: block;
-    }
-
-    /* Frase abaixo do logo — arte impactante com destaque visual */
     .brm-tagline {
-      text-align: center;
-      font-size: 14px; font-weight: 500;
-      color: var(--text-dim);
-      line-height: 1.55;
-      margin-bottom: 12px;
+      margin: 0 auto 32px;
+      max-width: 440px;
     }
     .brm-tagline .line-1 {
       display: block;
-      font-size: 16px;
+      font-size: 16px; font-weight: 600;
       color: #374151;
-      font-weight: 600;
       margin-bottom: 10px;
-      letter-spacing: 0.005em;
     }
-    /* Segunda linha com impacto: CRM grande + 'gestao de negocio' destacado */
     .brm-tagline .line-2 {
       display: block;
-      font-size: 17px;
+      font-size: 17px; font-weight: 700;
       color: var(--brand);
-      font-weight: 700;
       letter-spacing: -0.01em;
     }
     .brm-tagline .crm-highlight {
-      font-size: 24px;
-      font-weight: 900;
-      letter-spacing: 0.02em;
-      background: linear-gradient(135deg,
-        var(--brand) 0%,
-        var(--accent) 60%,
-        var(--accent-cyan) 100%);
+      font-size: 24px; font-weight: 900;
+      background: linear-gradient(135deg, var(--brand) 0%, var(--accent) 60%, var(--accent-cyan) 100%);
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
-      color: transparent;
-      display: inline-block;
       padding: 0 2px;
-      position: relative;
     }
-    /* Sublinhado animado que varre a palavra "gestao de negocio" */
     .brm-tagline .biz-highlight {
       position: relative;
       font-weight: 800;
@@ -322,1021 +148,488 @@
     .brm-tagline .biz-highlight::after {
       content: '';
       position: absolute;
-      left: 0; right: 0; bottom: -1px;
-      height: 6px;
-      background: linear-gradient(90deg,
-        rgba(16,185,129,0) 0%,
-        rgba(16,185,129,0.35) 20%,
-        rgba(16,185,129,0.35) 80%,
-        rgba(16,185,129,0) 100%);
-      border-radius: 2px;
+      left: 0; right: 0; bottom: -1px; height: 6px;
+      background: linear-gradient(90deg, rgba(16,185,129,0) 0%, rgba(16,185,129,0.35) 20%, rgba(16,185,129,0.35) 80%, rgba(16,185,129,0) 100%);
       z-index: -1;
-      transform-origin: left;
+      border-radius: 2px;
       animation: biz-underline 3s ease-out infinite;
+      transform-origin: left;
     }
     @keyframes biz-underline {
-      0%   { transform: scaleX(0); opacity: 0; }
-      30%  { transform: scaleX(1); opacity: 1; }
-      85%  { transform: scaleX(1); opacity: 1; }
+      0% { transform: scaleX(0); opacity: 0; }
+      30% { transform: scaleX(1); opacity: 1; }
+      85% { transform: scaleX(1); opacity: 1; }
       100% { transform: scaleX(1); opacity: 0; }
     }
 
-    /* ======================================================================
-       VIEWS internos do elevador (hero / wizard / resultado)
-       ====================================================================== */
-    .view { display: none; animation: view-in 0.5s ease; }
-    .view.active { display: block; }
-    @keyframes view-in {
-      from { opacity: 0; transform: translateY(8px); }
-      to   { opacity: 1; transform: translateY(0); }
+    .btn-evolve {
+      display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+      width: 100%;
+      background: #0a1a1f;
+      color: #fff;
+      border: none; border-radius: 12px;
+      padding: 16px 20px;
+      font-family: inherit; font-size: 15px; font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      box-shadow: 0 6px 16px rgba(10,26,31,0.3);
+    }
+    .btn-evolve:hover {
+      background: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(16,185,129,0.4);
+    }
+    .btn-evolve .arrow {
+      width: 0; height: 0;
+      border-left: 9px solid transparent;
+      border-right: 9px solid transparent;
+      border-bottom: 13px solid currentColor;
+      animation: arrow-nudge 2s ease-in-out infinite;
+    }
+    @keyframes arrow-nudge {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-4px); }
     }
 
-    /* Wizard dentro do elevador */
-    .wizard-q-label {
-      text-align: center;
-      font-size: 11px; font-weight: 700;
-      color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase;
-      margin-bottom: 10px;
+    /* ======================= SECTION BASE ======================= */
+    .section { padding: 96px 24px; }
+    .container { max-width: 1140px; margin: 0 auto; }
+    .section-head { text-align: center; max-width: 720px; margin: 0 auto 56px; }
+    .section-eyebrow {
+      display: inline-block;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.18em;
+      color: var(--accent-dark); text-transform: uppercase;
+      margin-bottom: 12px;
     }
-    .wizard-question {
-      text-align: center;
-      font-size: 20px; font-weight: 700; color: var(--brand);
-      line-height: 1.35;
-      margin-bottom: 8px;
+    .section-title {
+      font-size: clamp(28px, 4vw, 42px); font-weight: 800;
+      color: var(--brand); line-height: 1.15; letter-spacing: -0.02em;
+      margin-bottom: 14px;
     }
-    .wizard-help {
-      text-align: center;
+    .section-sub {
+      font-size: 17px; color: var(--text-dim); max-width: 580px; margin: 0 auto;
+    }
+
+    /* ======================= PRICING ======================= */
+    .pricing { background: var(--surface); }
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+      max-width: 1140px;
+      margin: 0 auto;
+    }
+    .plan-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 26px;
+      display: flex; flex-direction: column;
+      position: relative;
+      transition: all 0.25s;
+    }
+    .plan-card:hover { transform: translateY(-4px); box-shadow: 0 20px 50px rgba(0,0,0,0.08); }
+    .plan-card.featured {
+      border: 2px solid var(--accent);
+      box-shadow: 0 10px 40px rgba(16,185,129,0.15);
+    }
+    .plan-badge {
+      position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+      background: var(--accent); color: #fff;
+      padding: 4px 14px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .plan-name {
+      font-size: 20px; font-weight: 800; color: var(--brand);
+      margin-bottom: 4px;
+    }
+    .plan-desc {
       font-size: 13px; color: var(--text-dim);
-      margin-bottom: 24px;
+      min-height: 36px;
+      margin-bottom: 20px;
     }
-    .wizard-options { display: grid; gap: 10px; }
-    .wizard-option {
-      background: #f8fafc; border: 2px solid #e5e7eb;
-      border-radius: 12px; padding: 14px 16px;
-      text-align: left; cursor: pointer;
+    .plan-price {
+      display: flex; align-items: baseline; gap: 4px;
+      margin-bottom: 6px;
+    }
+    .plan-price .currency { font-size: 18px; font-weight: 700; color: var(--brand); }
+    .plan-price .amount { font-size: 42px; font-weight: 900; color: var(--brand); line-height: 1; }
+    .plan-price .suffix { font-size: 13px; color: var(--text-dim); font-weight: 500; }
+    .plan-price-note { font-size: 12px; color: var(--text-dim); margin-bottom: 24px; }
+
+    .plan-cta {
+      display: block; text-align: center;
+      padding: 12px; border-radius: 10px;
+      font-weight: 700; font-size: 14px;
+      text-decoration: none; cursor: pointer;
       transition: all 0.2s;
-      display: flex; align-items: flex-start; gap: 12px;
-      color: inherit; font-family: inherit;
+      margin-bottom: 20px;
+      border: none; font-family: inherit;
       width: 100%;
     }
-    .wizard-option:hover {
-      border-color: var(--accent);
-      background: #ecfdf5;
-    }
-    .wizard-option.selected {
-      border-color: var(--accent);
-      background: #ecfdf5;
-      box-shadow: 0 0 0 1px var(--accent);
-    }
-    .wizard-option .emoji { font-size: 22px; line-height: 1; flex-shrink: 0; margin-top: 2px; }
-    .wizard-option .title { font-weight: 600; color: var(--brand); font-size: 14px; }
-    .wizard-option .sub { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+    .plan-cta.primary { background: var(--brand); color: #fff; }
+    .plan-cta.primary:hover { background: var(--brand-mid); }
+    .plan-cta.secondary { background: #fff; color: var(--brand); border: 1.5px solid var(--border); }
+    .plan-cta.secondary:hover { border-color: var(--accent); color: var(--accent-dark); }
 
-    .wizard-nav {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-top: 20px;
+    .plan-features {
+      list-style: none; display: flex; flex-direction: column; gap: 10px;
+      padding-top: 20px; border-top: 1px solid var(--border);
     }
-    .wizard-btn {
-      background: transparent; border: none;
-      color: var(--text-dim); font-family: inherit; font-size: 13px;
-      cursor: pointer; padding: 8px 12px;
+    .plan-features li {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 13px; color: var(--text); line-height: 1.5;
     }
-    .wizard-btn:hover { color: var(--brand); }
-    .wizard-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .plan-features li::before {
+      content: '';
+      flex-shrink: 0;
+      width: 16px; height: 16px; margin-top: 2px;
+      background: var(--accent); border-radius: 50%;
+      background-image: linear-gradient(135deg, transparent 0%, rgba(255,255,255,0.3) 100%);
+      position: relative;
+    }
+    .plan-features li[data-off]::before { background: var(--border); opacity: 0.5; }
+    .plan-features li[data-off] { color: var(--text-dim); text-decoration: line-through; opacity: 0.6; }
 
-    .wizard-btn.primary {
-      background: var(--brand); color: #fff; font-weight: 600;
-      padding: 10px 20px; border-radius: 8px;
-    }
-    .wizard-btn.primary:hover { background: var(--brand-mid); }
-    .wizard-btn.primary:disabled { background: #d1d5db; color: #9ca3af; }
+    .pricing-loading { text-align: center; padding: 40px; color: var(--text-dim); font-size: 14px; }
 
-    /* ======================================================================
-       RESULTADO (nivel 3 — rooftop) — elevador expande, mostra modulos + form
-       ====================================================================== */
-    .elevator.wide { max-width: 860px; }
+    /* ======================= WHY-US (features grid) ======================= */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 24px;
+      max-width: 1140px; margin: 0 auto;
+    }
+    .feature {
+      padding: 32px 28px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      transition: all 0.25s;
+    }
+    .feature:hover { border-color: var(--accent); transform: translateY(-3px); }
+    .feature-icon {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-mid) 100%);
+      color: var(--accent);
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 18px;
+    }
+    .feature-icon svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .feature h3 { font-size: 17px; font-weight: 700; color: var(--brand); margin-bottom: 8px; }
+    .feature p { font-size: 14px; color: var(--text-dim); line-height: 1.6; }
 
-    .result-header { text-align: center; margin-bottom: 24px; }
-    .result-header h2 { font-size: 24px; color: var(--brand); font-weight: 800; margin-bottom: 6px; }
-    .result-header p  { color: var(--text-dim); font-size: 13px; }
-
-    .result-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+    /* ======================= CTA BLOCK ======================= */
+    .cta-block {
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-mid) 100%);
+      color: #fff;
+      padding: 72px 24px;
+      text-align: center;
     }
-    @media (max-width: 720px) {
-      .result-grid { grid-template-columns: 1fr; }
+    .cta-block h2 {
+      font-size: clamp(26px, 3.5vw, 36px); font-weight: 800;
+      margin-bottom: 14px; letter-spacing: -0.02em;
     }
-
-    .result-section h3 {
-      font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em;
-      color: var(--text-dim); margin-bottom: 12px; font-weight: 700;
-    }
-
-    .module-row {
-      background: #f8fafc; border: 2px solid #e5e7eb;
-      border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;
-      display: flex; gap: 12px; cursor: pointer; transition: all 0.2s;
-    }
-    .module-row:hover { border-color: var(--accent); }
-    .module-row.selected { border-color: var(--accent); background: #ecfdf5; }
-    .module-row.base { background: #eff6ff; border-color: #93c5fd; cursor: default; }
-    .module-check {
-      width: 18px; height: 18px; border-radius: 4px;
-      border: 2px solid #d1d5db;
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0; font-size: 11px; font-weight: 900; color: #fff;
-    }
-    .module-row.selected .module-check { background: var(--accent); border-color: var(--accent); }
-    .module-row.base .module-check { background: #3b82f6; border-color: #3b82f6; }
-    .module-row-body { flex: 1; }
-    .module-row-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .module-row-name { font-weight: 600; color: var(--brand); font-size: 14px; }
-    .module-row-price { color: var(--accent); font-weight: 700; font-size: 13px; white-space: nowrap; }
-    .module-row-price.free { color: var(--text-dim); font-weight: 500; }
-    .module-row-desc { color: var(--text-dim); font-size: 12px; margin-top: 3px; line-height: 1.5; }
-
-    .summary-row {
-      display: flex; justify-content: space-between; font-size: 13px;
-      padding: 6px 0; border-bottom: 1px solid #f1f5f9; color: var(--text-dim);
-    }
-    .summary-row .n { color: var(--brand); }
-    .summary-total {
-      display: flex; justify-content: space-between; align-items: baseline;
-      margin-top: 10px; padding-top: 10px; border-top: 2px solid #e5e7eb;
-    }
-    .summary-total .lbl { font-weight: 600; color: var(--brand); font-size: 13px; }
-    .summary-total .val { font-size: 26px; font-weight: 800; color: var(--brand); }
-    .trial-badge {
-      margin-top: 10px; background: #ecfdf5; border: 1px solid #a7f3d0;
-      padding: 8px 12px; border-radius: 8px; color: #065f46;
-      font-size: 12px; font-weight: 500;
-      display: flex; align-items: center; gap: 6px;
-    }
-
-    .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 11px; font-weight: 600; color: var(--text-dim); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
-    .field input {
-      width: 100%; padding: 10px 12px;
-      background: #fff; border: 2px solid #e5e7eb;
-      border-radius: 8px; color: var(--brand);
-      font-family: inherit; font-size: 13px;
-    }
-    .field input:focus { outline: none; border-color: var(--accent); }
-    .coupon-row { display: flex; gap: 6px; }
-    .coupon-row input { flex: 1; text-transform: uppercase; }
-    .coupon-btn {
-      background: var(--brand); color: #fff; border: none;
-      padding: 10px 14px; border-radius: 8px;
-      font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
-    }
-    .coupon-btn:hover { background: var(--brand-mid); }
-    .coupon-fb { font-size: 11px; margin-top: 4px; min-height: 14px; }
-    .coupon-fb.ok { color: #059669; }
-    .coupon-fb.err { color: #dc2626; }
-
-    .submit-btn {
-      width: 100%; padding: 14px;
-      background: var(--accent); color: var(--brand); border: none;
-      border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 800;
-      cursor: pointer; margin-top: 8px; letter-spacing: 0.02em;
+    .cta-block p { color: rgba(255,255,255,0.75); margin-bottom: 32px; font-size: 17px; }
+    .cta-block .btn {
+      display: inline-block; text-decoration: none;
+      padding: 16px 36px; border-radius: 12px;
+      font-weight: 700; font-size: 15px;
+      background: var(--accent); color: var(--brand);
       transition: all 0.2s;
+      box-shadow: 0 10px 30px rgba(16,185,129,0.3);
     }
-    .submit-btn:hover { background: #059669; transform: translateY(-1px); }
-    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .cta-block .btn:hover { background: #0ea470; transform: translateY(-2px); box-shadow: 0 15px 40px rgba(16,185,129,0.4); }
 
-    .success-wrap {
-      text-align: center; padding: 40px 20px;
+    /* ======================= FOOTER ======================= */
+    footer {
+      background: #050f14; color: rgba(255,255,255,0.65);
+      padding: 48px 24px 32px; text-align: center;
+      font-size: 13px;
     }
-    .success-wrap .icon {
-      width: 56px; height: 56px; border-radius: 50%;
-      background: var(--accent); color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 28px; font-weight: 900; margin: 0 auto 14px;
-    }
-    .success-wrap h2 { font-size: 22px; color: var(--brand); margin-bottom: 8px; }
-    .success-wrap p { color: var(--text-dim); font-size: 14px; }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
 
-    /* Topbar fixo — sempre visivel em qualquer tela/etapa */
-    .topbar {
-      position: fixed; top: 0; left: 0; right: 0;
-      padding: 14px 20px; z-index: 5;
-      display: flex; justify-content: flex-end; align-items: center;
-      pointer-events: none;   /* so os filhos interceptam clique */
-    }
-    .topbar-login {
-      color: #fff; text-decoration: none; font-size: 13px;
-      padding: 8px 16px; border-radius: 999px;
-      background: rgba(0,0,0,0.45); backdrop-filter: blur(8px);
-      border: 1px solid rgba(255,255,255,0.12);
-      transition: all 0.2s;
-      pointer-events: auto;
-    }
-    .topbar-login:hover {
-      background: rgba(16,185,129,0.25);
-      border-color: rgba(16,185,129,0.6);
-    }
-
-    /* Vinheta sutil pra legibilidade do texto branco sobre o skyline */
-    .vignette {
-      position: fixed; inset: 0; z-index: 1; pointer-events: none;
-      background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.4) 100%);
-    }
-
-    /* Mobile ajustes */
-    @media (max-width: 520px) {
-      .elevator { margin: 24px 12px; max-width: none; }
-      .elevator-body { padding: 24px 20px; }
-      .brm-logo img { height: 40px; }
-      .wizard-question { font-size: 17px; }
-    }
-
-    /* Reduce motion */
-    @media (prefers-reduced-motion: reduce) {
-      .skyline { transition: none; }
-      .btn-evolve .arrow { animation: none; }
+    /* ======================= MOBILE ======================= */
+    @media (max-width: 640px) {
+      .elevator { margin: 20px 0; max-width: 100%; }
+      .elevator-body { padding: 36px 24px; }
+      .brm-logo img { height: 44px; }
+      .section { padding: 72px 20px; }
+      .topbar-link { display: none; }
     }
   </style>
 </head>
-<body data-level="0">
-  <div class="scene">
-    <div class="skyline-stage" id="skyline-stage"></div>
-  </div>
-  <div class="starfield"></div>
-  <div class="clouds"></div>
-  <div class="clearance"></div>
-
-  <div class="vignette"></div>
-
-  <header class="topbar" id="topbar">
-    <a href="https://app.brm.tec.br" class="topbar-login">Entrar</a>
+<body>
+  <header class="topbar">
+    <img src="/brm-logo-full.svg" alt="BRM" class="topbar-logo" />
+    <div class="topbar-right">
+      <a href="#planos" class="topbar-link">Planos</a>
+      <a href="#recursos" class="topbar-link">Recursos</a>
+      <a href="https://app.brm.tec.br" class="topbar-cta">Entrar</a>
+    </div>
   </header>
 
-  <main>
-    <div class="elevator" id="elevator">
+  <!-- ================= HERO ================= -->
+  <section class="hero">
+    <div class="hero-skyline" id="hero-skyline"></div>
+
+    <div class="elevator">
       <div class="elevator-body">
-        <!-- ================= VIEW HERO ================= -->
-        <div class="view active" id="view-hero">
-          <button class="btn-evolve" id="btn-start">
-            <span class="arrow"></span>
-            Quero evoluir
-          </button>
-          <div class="brm-logo">
-            <img src="/brm-logo-full.svg" alt="BRM" />
-          </div>
-          <p class="brm-tagline">
-            <span class="line-1">Muito mais que apenas gestão de clientes e produto,</span>
-            <span class="line-2">
-              um <span class="crm-highlight">CRM</span> com <span class="biz-highlight">gestão de negócio</span>.
-            </span>
-          </p>
+        <div class="brm-logo">
+          <img src="/brm-logo-full.svg" alt="BRM" />
         </div>
-
-        <!-- ================= VIEW WIZARD ================= -->
-        <div class="view" id="view-wizard">
-          <div class="wizard-q-label" id="q-label">PERGUNTA 1 DE 6</div>
-          <h2 class="wizard-question" id="q-title"></h2>
-          <p class="wizard-help" id="q-help"></p>
-          <div class="wizard-options" id="q-options"></div>
-          <div class="wizard-nav">
-            <button class="wizard-btn" id="btn-back">← Voltar</button>
-            <button class="wizard-btn primary" id="btn-next" disabled>Continuar</button>
-          </div>
-        </div>
-
-        <!-- ================= VIEW RESULT ================= -->
-        <div class="view" id="view-result">
-          <div class="result-header">
-            <h2>Seu BRM recomendado</h2>
-            <p>Ajuste os módulos se quiser e preencha seus dados para começar.</p>
-          </div>
-          <div class="result-grid">
-            <div class="result-section">
-              <h3>Módulos</h3>
-              <div id="result-modules"></div>
-            </div>
-            <div class="result-section">
-              <h3>Resumo</h3>
-              <div id="summary-items"></div>
-              <div class="summary-total">
-                <span class="lbl">Total/mês</span>
-                <span class="val" id="summary-total">R$ 0,00</span>
-              </div>
-              <div class="trial-badge">✓ 7 dias grátis sem cartão</div>
-
-              <h3 style="margin-top:20px">Seus dados</h3>
-              <form id="form">
-                <div class="field"><label>Empresa</label><input name="company_name" required placeholder="Imobiliária Horizonte"></div>
-                <div class="field"><label>Seu nome</label><input name="admin_name" required placeholder="Samuel Ferraz"></div>
-                <div class="field"><label>Email</label><input type="email" name="admin_email" required placeholder="voce@suaempresa.com"></div>
-                <div class="field"><label>Telefone (opcional)</label><input name="admin_phone" placeholder="(48) 98888-8888"></div>
-                <div class="field">
-                  <label>Cupom</label>
-                  <div class="coupon-row">
-                    <input name="coupon_code" id="coupon_code" placeholder="CÓDIGO">
-                    <button type="button" class="coupon-btn" id="btn-coupon">OK</button>
-                  </div>
-                  <div id="coupon-fb" class="coupon-fb"></div>
-                </div>
-                <button type="submit" class="submit-btn" id="btn-submit">Começar 7 dias grátis</button>
-              </form>
-            </div>
-          </div>
-        </div>
+        <p class="brm-tagline">
+          <span class="line-1">Muito mais que apenas gestão de clientes e produto,</span>
+          <span class="line-2">
+            um <span class="crm-highlight">CRM</span> com <span class="biz-highlight">gestão de negócio</span>.
+          </span>
+        </p>
+        <a href="#planos" class="btn-evolve">
+          <span class="arrow"></span>
+          Quero evoluir
+        </a>
       </div>
     </div>
-  </main>
+  </section>
+
+  <!-- ================= PRICING ================= -->
+  <section class="section pricing" id="planos">
+    <div class="section-head">
+      <span class="section-eyebrow">Planos</span>
+      <h2 class="section-title">Comece grátis, evolua conforme seu negócio cresce</h2>
+      <p class="section-sub">Pacotes modulares. Escolha o que precisa e pague só por isso. 7 dias grátis em qualquer plano pago.</p>
+    </div>
+
+    <div class="pricing-grid" id="pricing-grid">
+      <div class="pricing-loading">Carregando planos…</div>
+    </div>
+  </section>
+
+  <!-- ================= WHY US ================= -->
+  <section class="section" id="recursos">
+    <div class="section-head">
+      <span class="section-eyebrow">Por que BRM</span>
+      <h2 class="section-title">Feito para quem vive de negócio, não de cadastro</h2>
+      <p class="section-sub">Cada recurso foi desenhado em torno da operação real de uma imobiliária moderna.</p>
+    </div>
+
+    <div class="features-grid">
+      <div class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="14" rx="1"/><rect x="10" y="3" width="6" height="10" rx="1"/><rect x="17" y="3" width="4" height="7" rx="1"/></svg></div>
+        <h3>Funil visual</h3>
+        <p>Kanban de negócios por etapa. Nada se perde, nada escapa.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <h3>WhatsApp integrado</h3>
+        <p>Conversas dentro do CRM. Áudios transcritos. Nada entre apps.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z"/><path d="M19 14l.9 2.7L22 17.5l-2.1.8L19 21l-.9-2.7L16 17.5l2.1-.8z"/></svg></div>
+        <h3>Resumo automático com IA</h3>
+        <p>Pausa de 15 min na conversa e o BRM registra sozinho o atendimento.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+        <h3>Agenda sincronizada</h3>
+        <p>Compromissos manuais + Google Calendar num feed único.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+        <h3>Analytics em tempo real</h3>
+        <p>VGV projetado, conversão por etapa, atribuição de origem.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+        <h3>Catálogo de imóveis</h3>
+        <p>Fotos, vitrine pública e indicação inteligente por perfil.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CTA FINAL ================= -->
+  <section class="cta-block">
+    <h2>Pronto para evoluir sua operação?</h2>
+    <p>7 dias grátis, sem cartão. Cancele quando quiser.</p>
+    <a href="#planos" class="btn">Ver planos e começar</a>
+  </section>
+
+  <footer>
+    <p>&copy; 2026 BRM — Business Relationship Management · <a href="https://app.brm.tec.br">Acessar sistema</a></p>
+  </footer>
 
   <script>
-    /* ================================================================
-       SKYLINE RENDERER — gera uma skyline WIREFRAME estilo arquitetonico
-       (inspirado em arte iStock/Slim3D) com perspectiva 3D em multiplas
-       camadas de profundidade.
-       ================================================================ */
-
-    var CANVAS_W = 1600;
-    var CANVAS_H = 2400;  // altura 1.5x maior q largura — permite cobrir 300vh
-
-    // Deterministic random (mesma seed → mesma arte sempre)
-    function seededRand(seed) { var s = Math.sin(seed * 12.9898) * 43758.5453; return s - Math.floor(s); }
-
-    /* Define 3 CAMADAS de profundidade pra criar perspectiva real.
-       strokeW e opacidade bem maiores agora — maxima nitidez das linhas. */
-    var LAYERS = [
-      {
-        name: 'background',
-        yBase: CANVAS_H * 0.60,
-        scale: 0.55,
-        stroke: 'rgba(255,255,255,0.65)',   // antes 0.32
-        strokeW: 1.1,                         // antes 0.6
-        litThreshold: 0.88,
-      },
-      {
-        name: 'midground',
-        yBase: CANVAS_H * 0.78,
-        scale: 0.78,
-        stroke: 'rgba(255,255,255,0.85)',   // antes 0.55
-        strokeW: 1.5,                         // antes 0.9
-        litThreshold: 0.82,
-      },
-      {
-        name: 'foreground',
-        yBase: CANVAS_H * 1.0,
-        scale: 1.0,
-        stroke: 'rgba(255,255,255,1)',      // 100% opacidade
-        strokeW: 1.9,                         // antes 1.2
-        litThreshold: 0.75,
-      },
-    ];
-
-    /* Define predios base (antes do scale/offset por camada). h/w em
-       unidades do canvas, cols/rows = grid de janelas. */
-    var BUILDINGS_BASE = [
-      // Foreground predios (primeiro plano) — grandes, variados
-      { x:  60, w: 140, h: 760, p: 22, cols: 5, rows: 24, roof: 'flat_tower'   },
-      { x: 220, w: 110, h: 920, p: 18, cols: 4, rows: 32, roof: 'antenna'      },
-      { x: 350, w:  90, h: 680, p: 16, cols: 3, rows: 22, roof: 'stepped'      },
-      { x: 460, w: 130, h: 880, p: 22, cols: 5, rows: 30, roof: 'tower_box'    },
-      { x: 610, w: 100, h: 740, p: 18, cols: 4, rows: 25, roof: 'flat'         },
-      { x: 730, w: 120, h: 980, p: 20, cols: 4, rows: 34, roof: 'antenna'      },
-      { x: 870, w:  85, h: 620, p: 14, cols: 3, rows: 20, roof: 'flat'         },
-      { x: 975, w: 140, h: 900, p: 24, cols: 5, rows: 30, roof: 'tower_box'    },
-      { x:1135, w: 110, h: 780, p: 20, cols: 4, rows: 26, roof: 'stepped'      },
-      { x:1265, w: 100, h: 720, p: 18, cols: 4, rows: 24, roof: 'flat'         },
-      { x:1385, w: 130, h: 950, p: 22, cols: 5, rows: 32, roof: 'antenna'      },
-    ];
-
-    // Perspective ratio — face lateral inclinada
-    var PERSP_Y_RATIO = 0.55;
-
-    /**
-     * Desenha UM predio em estilo wireframe (linhas brancas, fill escuro):
-     *  - Face frontal (retangulo com janelas em grid)
-     *  - Face lateral em perspectiva (paralelogramo mais escuro)
-     *  - Topo em perspectiva (paralelogramo)
-     *  - Janelas em grid denso simetrico; algumas acesas (glow)
-     *  - Linhas horizontais marcando andares
-     *  - Rooftop variado (antenna/stepped/tower_box/flat_tower/flat)
-     *
-     * offsetX/offsetY aplicam translacao; scale aplica escala uniforme.
-     * strokeColor/strokeW ajustam intensidade da linha (mais fraco = mais
-     * fundo = sensacao de profundidade).
-     */
-    function buildBuildingSVG(b, bIdx, opts) {
-      var sc = opts.scale;
-      var off = opts.offsetX || 0;
-      var oy = opts.offsetY || 0;
-      var stroke = opts.stroke;
-      var sw = opts.strokeW;
-      var litTh = opts.litThreshold;
-
-      // Coordenadas finais apos scale + translate
-      var x1 = off + b.x * sc;
-      var w  = b.w * sc;
-      var h  = b.h * sc;
-      var p  = b.p * sc;
-      var baseY = oy;                // base vai pra Y = offsetY
-      var topY  = baseY - h;
-      var x2    = x1 + w;
-      var px    = x2 + p;
-      var py    = topY - p * PERSP_Y_RATIO;
-      var pyBase= baseY - p * PERSP_Y_RATIO;
-
-      var svg = '';
-
-      // Face lateral (atras na z-order)
-      svg += '<polygon points="' +
-             x2 + ',' + topY.toFixed(1) + ' ' +
-             px + ',' + py.toFixed(1) + ' ' +
-             px + ',' + pyBase.toFixed(1) + ' ' +
-             x2 + ',' + baseY.toFixed(1) +
-             '" fill="rgba(0,0,0,0.75)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-
-      // Linhas horizontais na face lateral (secoes de andares em perfil)
-      var lateralLines = Math.max(10, Math.floor(b.rows * sc * 0.6));
-      for (var sl = 1; sl < lateralLines; sl++) {
-        var ySide = topY + (h / lateralLines) * sl;
-        var yPerspSide = ySide - p * PERSP_Y_RATIO;
-        svg += '<line x1="' + x2.toFixed(1) + '" y1="' + ySide.toFixed(1) +
-               '" x2="' + px.toFixed(1) + '" y2="' + yPerspSide.toFixed(1) +
-               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.65).toFixed(2) + '"/>';
-      }
-
-      // Topo em perspectiva
-      svg += '<polygon points="' +
-             x1 + ',' + topY.toFixed(1) + ' ' +
-             x2 + ',' + topY.toFixed(1) + ' ' +
-             px + ',' + py.toFixed(1) + ' ' +
-             (x1 + p) + ',' + py.toFixed(1) +
-             '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-
-      // Face frontal
-      svg += '<rect x="' + x1 + '" y="' + topY.toFixed(1) +
-             '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) +
-             '" fill="rgba(0,0,0,0.85)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-
-      // --- Janelas em grid denso simetrico ---
-      var marginSide = 6 * sc;
-      var marginTop  = 10 * sc;
-      var gap = 2.5 * sc;
-      var winW = (w - 2 * marginSide - (b.cols - 1) * gap) / b.cols;
-      var winH = (h - 2 * marginTop  - (b.rows - 1) * gap) / b.rows;
-
-      // Linhas horizontais no espaco entre andares
-      for (var fr = 1; fr < b.rows; fr++) {
-        var fy = topY + marginTop + fr * winH + (fr - 1) * gap + gap / 2;
-        svg += '<line x1="' + x1 + '" y1="' + fy.toFixed(1) +
-               '" x2="' + x2 + '" y2="' + fy.toFixed(1) +
-               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.55).toFixed(2) + '"/>';
-      }
-
-      // Colunas verticais entre janelas
-      for (var wc = 1; wc < b.cols; wc++) {
-        var wcx = x1 + marginSide + wc * winW + (wc - 1) * gap + gap / 2;
-        svg += '<line x1="' + wcx.toFixed(1) + '" y1="' + topY.toFixed(1) +
-               '" x2="' + wcx.toFixed(1) + '" y2="' + baseY.toFixed(1) +
-               '" stroke="' + stroke + '" stroke-width="' + (sw * 0.55).toFixed(2) + '"/>';
-      }
-
-      // Janelas (algumas acesas)
-      for (var r = 0; r < b.rows; r++) {
-        for (var c = 0; c < b.cols; c++) {
-          var wx = x1 + marginSide + c * (winW + gap);
-          var wy = topY + marginTop + r * (winH + gap);
-          var lit = seededRand(bIdx * 1000 + r * b.cols + c + Math.floor(sc * 100));
-          if (lit > litTh + 0.1) {
-            // AMARELO quente — glow
-            svg += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
-                   '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
-                   '" fill="rgba(254,215,170,0.9)" opacity="0.88" filter="url(#glow)"/>';
-          } else if (lit > litTh) {
-            // CIANO frio
-            svg += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
-                   '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
-                   '" fill="rgba(34,211,238,0.6)" opacity="0.78"/>';
-          } else {
-            // APAGADA — somente outline mas bem visivel
-            svg += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
-                   '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
-                   '" fill="none" stroke="' + stroke + '" stroke-width="' + (sw * 0.7).toFixed(2) + '"/>';
-          }
-        }
-      }
-
-      // --- Rooftop ---
-      var midX = (x1 + x2) / 2;
-      if (b.roof === 'antenna') {
-        svg += '<line x1="' + midX + '" y1="' + topY.toFixed(1) +
-               '" x2="' + midX + '" y2="' + (topY - 55 * sc).toFixed(1) +
-               '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-        svg += '<circle cx="' + midX + '" cy="' + (topY - 58 * sc).toFixed(1) +
-               '" r="' + (2.5 * sc).toFixed(1) + '" fill="rgba(239,68,68,0.92)">' +
-               '<animate attributeName="opacity" values="1;0.2;1" dur="2.4s" repeatCount="indefinite"/>' +
-               '</circle>';
-        // Suporte
-        svg += '<rect x="' + (midX - 10 * sc).toFixed(1) + '" y="' + (topY - 8 * sc).toFixed(1) +
-               '" width="' + (20 * sc).toFixed(1) + '" height="' + (8 * sc).toFixed(1) +
-               '" fill="rgba(0,0,0,0.85)" stroke="' + stroke + '" stroke-width="' + (sw * 0.7).toFixed(2) + '"/>';
-      } else if (b.roof === 'stepped') {
-        var s1 = w * 0.7, s2 = w * 0.45, s3 = w * 0.22;
-        svg += '<rect x="' + (x1 + (w - s1) / 2).toFixed(1) + '" y="' + (topY - 15 * sc).toFixed(1) +
-               '" width="' + s1.toFixed(1) + '" height="' + (15 * sc).toFixed(1) +
-               '" fill="rgba(0,0,0,0.85)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-        svg += '<rect x="' + (x1 + (w - s2) / 2).toFixed(1) + '" y="' + (topY - 30 * sc).toFixed(1) +
-               '" width="' + s2.toFixed(1) + '" height="' + (15 * sc).toFixed(1) +
-               '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-        svg += '<rect x="' + (x1 + (w - s3) / 2).toFixed(1) + '" y="' + (topY - 50 * sc).toFixed(1) +
-               '" width="' + s3.toFixed(1) + '" height="' + (20 * sc).toFixed(1) +
-               '" fill="rgba(0,0,0,0.95)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-      } else if (b.roof === 'tower_box') {
-        // caixa menor em cima + grid de janelas
-        var tw = w * 0.5, th = h * 0.1;
-        var tx = x1 + (w - tw) / 2;
-        var ty = topY - th;
-        svg += '<rect x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) +
-               '" width="' + tw.toFixed(1) + '" height="' + th.toFixed(1) +
-               '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-        // janelinhas internas
-        var subRows = 5, subCols = 3;
-        var sgap = 2 * sc;
-        var sWinW = (tw - 2 * sgap - (subCols - 1) * sgap) / subCols;
-        var sWinH = (th - 2 * sgap - (subRows - 1) * sgap) / subRows;
-        for (var sr = 0; sr < subRows; sr++) {
-          for (var sc2 = 0; sc2 < subCols; sc2++) {
-            svg += '<rect x="' + (tx + sgap + sc2 * (sWinW + sgap)).toFixed(1) +
-                   '" y="' + (ty + sgap + sr * (sWinH + sgap)).toFixed(1) +
-                   '" width="' + sWinW.toFixed(1) + '" height="' + sWinH.toFixed(1) +
-                   '" fill="none" stroke="' + stroke + '" stroke-width="' + (sw * 0.3).toFixed(2) + '"/>';
-          }
-        }
-      } else if (b.roof === 'flat_tower') {
-        // base chata + torre fina alta
-        var tw2 = w * 0.3;
-        var th2 = h * 0.08;
-        svg += '<rect x="' + (x1 + (w - tw2) / 2).toFixed(1) + '" y="' + (topY - th2).toFixed(1) +
-               '" width="' + tw2.toFixed(1) + '" height="' + th2.toFixed(1) +
-               '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-        svg += '<line x1="' + midX + '" y1="' + (topY - th2).toFixed(1) +
-               '" x2="' + midX + '" y2="' + (topY - th2 - 30 * sc).toFixed(1) +
-               '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-      } else {
-        // flat — borda superior + beiral
-        svg += '<rect x="' + (x1 - 3 * sc) + '" y="' + topY.toFixed(1) +
-               '" width="' + (w + 6 * sc).toFixed(1) + '" height="' + (4 * sc).toFixed(1) +
-               '" fill="rgba(0,0,0,0.9)" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
-      }
-
-      return svg;
-    }
-
-    /**
-     * Desenha o LITORAL/COSTA no canto DIREITO da imagem:
-     *   - Mar entra pela direita e avanca pra esquerda
-     *   - Linha de costa curva (praia) se afasta do centro
-     *   - Ondas estilizadas no mar (linhas horizontais paralelas)
-     *   - Pequena ilha de predios no mar (longe, bem esmaecidos)
-     *
-     * Renderizado como CAMADA DE FUNDO atras de todos os predios,
-     * mas visualmente aparece no espaco direito que fica entre os
-     * predios altos.
-     */
-    function buildCoastlineSVG() {
-      var svg = '';
-      // IMPORTANTE: SVG tem viewBox 1600x2400 (2:3) mas viewport e mais
-      // larga que alta. Com preserveAspectRatio slice, as LATERAIS do SVG
-      // ficam cortadas (xMid). So e visivel aproximadamente x = 450 a 1150.
-      // Posicionamos o litoral DENTRO dessa area visivel, mais pro centro-direita.
-      var coastXStart = 600;
-      var coastXEnd   = 1150;
-      var coastYTop   = CANVAS_H * 0.40;   // horizonte do mar
-      var coastYBot   = CANVAS_H * 0.78;   // linha da areia
-
-      // Mar — polygon retangular que ocupa o canto superior-direito,
-      // com a parte de BAIXO formando a linha da costa (curva).
-      // Vertices listados em sentido horario partindo do canto superior-esq:
-      svg += '<polygon points="' +
-             coastXStart     + ',' + coastYTop + ' ' +
-             coastXEnd       + ',' + coastYTop + ' ' +
-             coastXEnd       + ',' + coastYBot + ' ' +
-             // Linha de costa (curva de volta pra esquerda, pela parte de baixo)
-             (coastXEnd - 60)  + ',' + (coastYBot - 8) + ' ' +
-             (coastXEnd - 180) + ',' + (coastYBot - 22) + ' ' +
-             (coastXEnd - 320) + ',' + (coastYBot - 10) + ' ' +
-             (coastXEnd - 430) + ',' + (coastYBot - 30) + ' ' +
-             (coastXStart + 50)+ ',' + (coastYBot - 18) + ' ' +
-             coastXStart       + ',' + (coastYBot - 5) +
-             '" fill="rgba(3,10,18,0.95)" stroke="rgba(255,255,255,1)" stroke-width="2.4"/>';
-
-      // Linha do horizonte — bem destacada
-      svg += '<line x1="' + coastXStart + '" y1="' + coastYTop +
-             '" x2="' + coastXEnd + '" y2="' + coastYTop +
-             '" stroke="rgba(255,255,255,1)" stroke-width="2.6"/>';
-
-      // Ondas: linhas horizontais paralelas no mar (mais grossas e claras)
-      var waveCount = 14;
-      var waveYStart = coastYTop + 24;
-      var waveYEnd   = coastYBot - 20;
-      var waveGap = (waveYEnd - waveYStart) / waveCount;
-      for (var wv = 0; wv < waveCount; wv++) {
-        var wavY = waveYStart + wv * waveGap;
-        // Ondas mais perto do observador = mais segmentadas
-        var alpha = 0.45 + (wv / waveCount) * 0.4;
-        var dash = wv > waveCount * 0.6 ? '10 14' : '30 8';
-        svg += '<line x1="' + (coastXStart + 15) + '" y1="' + wavY.toFixed(1) +
-               '" x2="' + (coastXEnd - 10) + '" y2="' + wavY.toFixed(1) +
-               '" stroke="rgba(180,220,235,' + alpha.toFixed(2) + ')" stroke-width="1.4" ' +
-               'stroke-dasharray="' + dash + '"/>';
-      }
-
-      // Pequena ilha urbana no mar (costa oposta visivel longe)
-      var farIslandX = coastXEnd - 220;
-      var farIslandY = coastYTop + 50;
-      var islandBuildings = [
-        { x: farIslandX,       w: 22, h: 55 },
-        { x: farIslandX + 25,  w: 28, h: 85 },
-        { x: farIslandX + 57,  w: 20, h: 46 },
-        { x: farIslandX + 81,  w: 32, h: 100 },
-        { x: farIslandX + 117, w: 24, h: 72 },
-        { x: farIslandX + 145, w: 36, h: 110 },
-        { x: farIslandX + 185, w: 22, h: 58 },
-      ];
-      islandBuildings.forEach(function (ib) {
-        svg += '<rect x="' + ib.x + '" y="' + (farIslandY + (110 - ib.h)) +
-               '" width="' + ib.w + '" height="' + ib.h +
-               '" fill="rgba(5,15,22,0.98)" stroke="rgba(255,255,255,0.95)" stroke-width="1.3"/>';
-        // Janelinhas minusculas acesas
-        if (ib.h > 50) {
-          svg += '<rect x="' + (ib.x + 5) + '" y="' + (farIslandY + (110 - ib.h) + ib.h * 0.35) +
-                 '" width="3.5" height="5" fill="rgba(254,215,170,0.95)"/>';
-          svg += '<rect x="' + (ib.x + ib.w - 8) + '" y="' + (farIslandY + (110 - ib.h) + ib.h * 0.55) +
-                 '" width="3.5" height="5" fill="rgba(254,215,170,0.9)"/>';
-          if (ib.h > 80) {
-            svg += '<rect x="' + (ib.x + ib.w / 2 - 2) + '" y="' + (farIslandY + (110 - ib.h) + ib.h * 0.25) +
-                   '" width="3.5" height="5" fill="rgba(34,211,238,0.85)"/>';
-          }
-        }
-      });
-
-      // Reflexos da ilha na agua (linhas verticais curtas descendo)
-      islandBuildings.forEach(function (ib) {
-        var reflBase = farIslandY + 110;
-        var reflLen = ib.h * 0.35;
-        svg += '<line x1="' + (ib.x + ib.w / 2) + '" y1="' + reflBase +
-               '" x2="' + (ib.x + ib.w / 2) + '" y2="' + (reflBase + reflLen) +
-               '" stroke="rgba(255,255,255,0.3)" stroke-width="0.8" stroke-dasharray="2 3"/>';
-      });
-
-      // Textura de areia na praia (pontos pequenos mas visiveis)
-      for (var sp = 0; sp < 60; sp++) {
-        var spX = coastXStart + 50 + seededRand(sp * 31.7) * (coastXEnd - coastXStart - 80);
-        var spY = coastYBot + 3 + seededRand(sp * 17.3) * 28;
-        var spR = 0.8 + seededRand(sp * 7.1) * 0.6;
-        svg += '<circle cx="' + spX.toFixed(1) + '" cy="' + spY.toFixed(1) +
-               '" r="' + spR.toFixed(1) + '" fill="rgba(255,255,255,0.55)"/>';
-      }
-
-      return svg;
-    }
-
-    function buildBuildingsSVG() {
-      var parts = '';
-
-      // Renderiza cada camada do fundo pra frente (z-order correto)
-      LAYERS.forEach(function (layer, layerIdx) {
-        var layerOpts = {
-          scale: layer.scale,
-          offsetX: 0,
-          offsetY: layer.yBase,
-          stroke: layer.stroke,
-          strokeW: layer.strokeW,
-          litThreshold: layer.litThreshold,
-        };
-        BUILDINGS_BASE.forEach(function (b, bIdx) {
-          // offset lateral por camada pra criar variacao de posicao (nao
-          // ficar predios identicos repetidos). Camada far: desloca horizontal.
-          var dx = (layerIdx * 70) % 180;  // 0, 70, 140
-          var buildingOpts = Object.assign({}, layerOpts, { offsetX: dx * (1 - layer.scale) });
-          parts += buildBuildingSVG(b, bIdx + layerIdx * 100, buildingOpts);
-        });
-      });
-
-      // Glow bem sutil — apenas 0.8 de blur pra nao vazar luz pra fora
-      // do predio e nao criar auras amarelas no entorno
-      var defs =
-        '<defs>' +
-          '<filter id="glow" x="-10%" y="-10%" width="120%" height="120%">' +
-            '<feGaussianBlur stdDeviation="0.8" result="coloredBlur"/>' +
-            '<feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>' +
-          '</filter>' +
-        '</defs>';
-
-      return '<svg viewBox="0 0 ' + CANVAS_W + ' ' + CANVAS_H +
-             '" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">' +
-             defs + parts +
-             '</svg>';
-    }
-
-    (function initSkyline() {
-      var stage = document.getElementById('skyline-stage');
-      if (stage) stage.innerHTML = buildBuildingsSVG();
-    })();
-
-
-    /* ================================================================
-       Config
-       ================================================================ */
     var API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
       ? 'http://localhost:3001/api'
       : 'https://app.brm.tec.br/api';
 
-    /* Jornada: 6 perguntas em 3 blocos (nivel 1/2/3) */
-    var JOURNEY = [
-      /* ===== NIVEL 1 — OPERAÇÃO ===== */
+    /* ================================================================
+       SKYLINE wireframe estatico — gerado proceduralmente (sem animacao)
+       ================================================================ */
+    var CANVAS_W = 1600, CANVAS_H = 900;
+    function seededRand(seed) { var s = Math.sin(seed * 12.9898) * 43758.5453; return s - Math.floor(s); }
+    var LAYERS = [
+      { yBase: CANVAS_H * 0.60, scale: 0.55, stroke: 'rgba(255,255,255,0.45)', strokeW: 0.9, litThreshold: 0.88 },
+      { yBase: CANVAS_H * 0.78, scale: 0.78, stroke: 'rgba(255,255,255,0.65)', strokeW: 1.2, litThreshold: 0.82 },
+      { yBase: CANVAS_H * 1.0,  scale: 1.0,  stroke: 'rgba(255,255,255,0.85)', strokeW: 1.5, litThreshold: 0.75 },
+    ];
+    var BUILDINGS_BASE = [
+      { x:  60, w: 140, h: 560, p: 22, cols: 5, rows: 18, roof: 'flat_tower' },
+      { x: 220, w: 110, h: 720, p: 18, cols: 4, rows: 24, roof: 'antenna' },
+      { x: 350, w:  90, h: 500, p: 16, cols: 3, rows: 16, roof: 'stepped' },
+      { x: 460, w: 130, h: 680, p: 22, cols: 5, rows: 22, roof: 'tower_box' },
+      { x: 610, w: 100, h: 540, p: 18, cols: 4, rows: 18, roof: 'flat' },
+      { x: 730, w: 120, h: 760, p: 20, cols: 4, rows: 26, roof: 'antenna' },
+      { x: 870, w:  85, h: 460, p: 14, cols: 3, rows: 15, roof: 'flat' },
+      { x: 975, w: 140, h: 700, p: 24, cols: 5, rows: 22, roof: 'tower_box' },
+      { x:1135, w: 110, h: 580, p: 20, cols: 4, rows: 19, roof: 'stepped' },
+      { x:1265, w: 100, h: 520, p: 18, cols: 4, rows: 17, roof: 'flat' },
+      { x:1385, w: 130, h: 740, p: 22, cols: 5, rows: 24, roof: 'antenna' },
+    ];
+    var PERSP_Y_RATIO = 0.55;
+
+    function buildBuilding(b, bIdx, opts) {
+      var sc = opts.scale, off = 0, oy = opts.offsetY;
+      var stroke = opts.stroke, sw = opts.strokeW, litTh = opts.litThreshold;
+      var x1 = off + b.x * sc, w = b.w * sc, h = b.h * sc, p = b.p * sc;
+      var baseY = oy, topY = baseY - h, x2 = x1 + w, px = x2 + p;
+      var py = topY - p * PERSP_Y_RATIO, pyBase = baseY - p * PERSP_Y_RATIO;
+      var svg = '';
+      svg += '<polygon points="'+x2+','+topY.toFixed(1)+' '+px+','+py.toFixed(1)+' '+px+','+pyBase.toFixed(1)+' '+x2+','+baseY.toFixed(1)+'" fill="rgba(0,0,0,0.75)" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+      svg += '<polygon points="'+x1+','+topY.toFixed(1)+' '+x2+','+topY.toFixed(1)+' '+px+','+py.toFixed(1)+' '+(x1+p)+','+py.toFixed(1)+'" fill="rgba(0,0,0,0.9)" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+      svg += '<rect x="'+x1+'" y="'+topY.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" fill="rgba(0,0,0,0.85)" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+      var marginSide = 6*sc, marginTop = 10*sc, gap = 2.5*sc;
+      var winW = (w - 2*marginSide - (b.cols-1)*gap) / b.cols;
+      var winH = (h - 2*marginTop - (b.rows-1)*gap) / b.rows;
+      for (var r=0; r<b.rows; r++) {
+        for (var c=0; c<b.cols; c++) {
+          var wx = x1 + marginSide + c * (winW + gap);
+          var wy = topY + marginTop + r * (winH + gap);
+          var lit = seededRand(bIdx*1000 + r*b.cols + c + Math.floor(sc*100));
+          if (lit > litTh + 0.1) {
+            svg += '<rect x="'+wx.toFixed(1)+'" y="'+wy.toFixed(1)+'" width="'+winW.toFixed(1)+'" height="'+winH.toFixed(1)+'" fill="rgba(254,215,170,0.9)" opacity="0.88"/>';
+          } else if (lit > litTh) {
+            svg += '<rect x="'+wx.toFixed(1)+'" y="'+wy.toFixed(1)+'" width="'+winW.toFixed(1)+'" height="'+winH.toFixed(1)+'" fill="rgba(34,211,238,0.6)" opacity="0.75"/>';
+          } else {
+            svg += '<rect x="'+wx.toFixed(1)+'" y="'+wy.toFixed(1)+'" width="'+winW.toFixed(1)+'" height="'+winH.toFixed(1)+'" fill="none" stroke="'+stroke+'" stroke-width="'+(sw*0.5).toFixed(2)+'"/>';
+          }
+        }
+      }
+      var midX = (x1+x2)/2;
+      if (b.roof === 'antenna') {
+        svg += '<line x1="'+midX+'" y1="'+topY.toFixed(1)+'" x2="'+midX+'" y2="'+(topY-45*sc).toFixed(1)+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+        svg += '<circle cx="'+midX+'" cy="'+(topY-48*sc).toFixed(1)+'" r="'+(2.5*sc).toFixed(1)+'" fill="rgba(239,68,68,0.9)"/>';
+      }
+      return svg;
+    }
+    function buildSkyline() {
+      var parts = '';
+      LAYERS.forEach(function (layer, idx) {
+        BUILDINGS_BASE.forEach(function (b, bIdx) {
+          parts += buildBuilding(b, bIdx + idx*100, {
+            scale: layer.scale, offsetY: layer.yBase, stroke: layer.stroke,
+            strokeW: layer.strokeW, litThreshold: layer.litThreshold,
+          });
+        });
+      });
+      return '<svg viewBox="0 0 '+CANVAS_W+' '+CANVAS_H+'" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">'+parts+'</svg>';
+    }
+    document.getElementById('hero-skyline').innerHTML = buildSkyline();
+
+    /* ================================================================
+       PRICING — carrega modulos do /api/public/modules e monta planos
+       ================================================================ */
+    // Estrategia simples: montamos 3 planos pre-configurados que consomem
+    // o catalogo. Cada plano define quais slugs vem incluidos.
+    var PLANS = [
       {
-        id: 'team', level: 1, title: 'Quantos corretores atuam no escritório?',
-        help: 'Isso define seats e permissões.',
-        options: [
-          { emoji: '👤', title: 'Só eu',     sub: 'Operação solo',          modules: [] },
-          { emoji: '👥', title: '2 a 5',     sub: 'Equipe pequena',         modules: ['multi_user'] },
-          { emoji: '🏢', title: '6 ou mais', sub: 'Operação de escritório', modules: ['multi_user'] },
-        ],
+        name: 'Essencial',
+        desc: 'Para começar a organizar sua operação.',
+        slugs: ['core'],
+        cta: { text: 'Começar grátis', href: 'https://app.brm.tec.br', variant: 'secondary' },
+        badge: null,
       },
       {
-        id: 'channels', level: 1, title: 'Como você conversa com clientes?',
-        help: 'Vamos conectar o canal certo ao CRM.',
-        options: [
-          { emoji: '💬', title: 'WhatsApp direto',   sub: 'Principal canal de venda',     modules: ['whatsapp'] },
-          { emoji: '☎️', title: 'Telefone e email',  sub: 'Modelo tradicional',           modules: [] },
-          { emoji: '🌐', title: 'Vários canais',     sub: 'WhatsApp, Instagram, email',   modules: ['whatsapp'] },
-        ],
-      },
-      /* ===== NIVEL 2 — PRODUTIVIDADE ===== */
-      {
-        id: 'ai', level: 2, title: 'Quer resumo automático dos atendimentos via IA?',
-        help: 'A cada pausa de 15 min, o BRM registra o resumo sozinho.',
-        options: [
-          { emoji: '🤖', title: 'Sim, essencial', sub: 'Perco tempo registrando',       modules: ['ai_summary'] },
-          { emoji: '🤔', title: 'Talvez depois',  sub: 'Quero avaliar primeiro',        modules: [] },
-        ],
+        name: 'Profissional',
+        desc: 'Operação completa com WhatsApp e automações.',
+        slugs: ['core', 'whatsapp', 'ai_summary', 'google_calendar'],
+        cta: { text: '7 dias grátis', href: 'https://app.brm.tec.br', variant: 'primary' },
+        badge: 'Mais popular',
       },
       {
-        id: 'calendar', level: 2, title: 'Integrar sua agenda com Google Calendar?',
-        help: 'Compromissos aparecem num feed só.',
-        options: [
-          { emoji: '📅', title: 'Sim, uso Google', sub: 'Tudo num feed só',            modules: ['google_calendar'] },
-          { emoji: '🗒️', title: 'Não precisa',     sub: 'Uso outra agenda ou nenhuma', modules: [] },
-        ],
-      },
-      /* ===== NIVEL 3 — CRESCIMENTO ===== */
-      {
-        id: 'leads', level: 3, title: 'Já faz anúncios no Meta Ads ou Google?',
-        help: 'Capturamos leads automaticamente via integração.',
-        options: [
-          { emoji: '📢', title: 'Faço anúncios', sub: 'Preciso capturar leads direto',  modules: ['leads_capture'] },
-          { emoji: '🚫', title: 'Ainda não',     sub: 'Só orgânico/indicação',           modules: [] },
-        ],
-      },
-      {
-        id: 'analytics', level: 3, title: 'Quer painéis avançados além do básico?',
-        help: 'Conversão por etapa, previsão de VGV, atribuição.',
-        options: [
-          { emoji: '📊', title: 'Quero BI completo', sub: 'Decido pelos números',       modules: ['analytics_advanced'] },
-          { emoji: '📈', title: 'Básico basta',      sub: 'Indicadores gerais',          modules: [] },
-        ],
+        name: 'Enterprise',
+        desc: 'Tudo incluso + multi-usuário e BI avançado.',
+        slugs: ['core', 'whatsapp', 'ai_summary', 'google_calendar', 'leads_capture', 'analytics_advanced', 'multi_user'],
+        cta: { text: 'Falar com time', href: 'https://app.brm.tec.br', variant: 'secondary' },
+        badge: null,
       },
     ];
 
-    /* ================================================================
-       Estado
-       ================================================================ */
-    var state = {
-      step: 0,
-      answers: {},
-      modules: [],
-      pickedSlugs: new Set(),
-      validCoupon: null,
-      submitting: false,
-    };
-
-    /* ================================================================
-       Boot
-       ================================================================ */
-    document.getElementById('btn-start').addEventListener('click', startJourney);
-
-    function startJourney() {
-      fetchModules();
-      setLevel(1);
-      showView('wizard');
-      renderQuestion();
+    function brl(cents) {
+      if (cents === 0) return 'Grátis';
+      return 'R$ ' + (cents / 100).toFixed(2).replace('.', ',');
     }
 
-    function fetchModules() {
-      if (state.modules.length) return;
-      fetch(API_BASE + '/public/modules')
-        .then(function (r) { return r.json(); })
-        .then(function (res) { state.modules = res.data || []; })
-        .catch(function (err) { console.warn('[landing] catalogo falhou:', err); });
-    }
-
-    function setLevel(n) {
-      document.body.setAttribute('data-level', String(n));
-    }
-
-    function showView(name) {
-      ['hero', 'wizard', 'result'].forEach(function (v) {
-        document.getElementById('view-' + v).classList.toggle('active', v === name);
-      });
-      document.getElementById('elevator').classList.toggle('wide', name === 'result');
-    }
-
-    /* ================================================================
-       Wizard
-       ================================================================ */
-    function renderQuestion() {
-      var q = JOURNEY[state.step];
-
-      // Se o nivel da pergunta mudou em relacao ao atual, sobe o elevador
-      var currentLevel = parseInt(document.body.getAttribute('data-level'), 10);
-      if (q.level > currentLevel) setLevel(q.level);
-
-      document.getElementById('q-label').textContent = 'PERGUNTA ' + (state.step + 1) + ' DE ' + JOURNEY.length;
-      document.getElementById('q-title').textContent = q.title;
-      document.getElementById('q-help').textContent = q.help;
-
-      var current = state.answers[q.id];
-      var opts = document.getElementById('q-options');
-      opts.innerHTML = q.options.map(function (opt, i) {
-        var sel = (current === i) ? ' selected' : '';
-        return (
-          '<button type="button" class="wizard-option' + sel + '" data-idx="' + i + '">' +
-            '<span class="emoji">' + opt.emoji + '</span>' +
-            '<div><div class="title">' + opt.title + '</div><div class="sub">' + opt.sub + '</div></div>' +
-          '</button>'
-        );
-      }).join('');
-      opts.querySelectorAll('.wizard-option').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          state.answers[q.id] = parseInt(btn.dataset.idx, 10);
-          renderQuestion();
-        });
-      });
-
-      document.getElementById('btn-back').disabled = state.step === 0;
-      document.getElementById('btn-next').disabled = current === undefined;
-      document.getElementById('btn-next').textContent = (state.step === JOURNEY.length - 1) ? 'Ver meu plano' : 'Continuar';
-    }
-
-    document.getElementById('btn-back').addEventListener('click', function () {
-      if (state.step > 0) { state.step--; renderQuestion(); }
-      else { setLevel(0); showView('hero'); }
-    });
-    document.getElementById('btn-next').addEventListener('click', function () {
-      if (state.step < JOURNEY.length - 1) { state.step++; renderQuestion(); }
-      else { showResult(); }
-    });
-
-    /* ================================================================
-       Resultado
-       ================================================================ */
-    function showResult() {
-      var slugs = new Set();
-      JOURNEY.forEach(function (q) {
-        var idx = state.answers[q.id];
-        if (idx === undefined) return;
-        (q.options[idx].modules || []).forEach(function (s) { slugs.add(s); });
-      });
-      state.pickedSlugs = slugs;
-      setLevel(3);
-      renderResult();
-      showView('result');
-    }
-
-    function renderResult() {
-      renderResultModules();
-      renderSummary();
-    }
-
-    function renderResultModules() {
-      var container = document.getElementById('result-modules');
-      container.innerHTML = state.modules.map(function (m) {
-        var picked = m.is_base || state.pickedSlugs.has(m.slug);
-        var cls = 'module-row' + (m.is_base ? ' base' : '') + (picked ? ' selected' : '');
-        var priceClass = (m.price_cents || 0) === 0 ? 'module-row-price free' : 'module-row-price';
-        var priceLabel = (m.price_cents || 0) === 0 ? 'Grátis' : brl(m.price_cents) + '/mês';
-        return (
-          '<div class="' + cls + '" data-slug="' + escapeAttr(m.slug) + '" data-base="' + (m.is_base ? '1' : '0') + '">' +
-            '<div class="module-check">' + (picked ? '✓' : '') + '</div>' +
-            '<div class="module-row-body">' +
-              '<div class="module-row-head">' +
-                '<span class="module-row-name">' + escapeHtml(m.name) + '</span>' +
-                '<span class="' + priceClass + '">' + priceLabel + '</span>' +
-              '</div>' +
-              (m.description ? '<div class="module-row-desc">' + escapeHtml(m.description) + '</div>' : '') +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-      container.querySelectorAll('.module-row').forEach(function (row) {
-        if (row.dataset.base === '1') return;
-        row.addEventListener('click', function () {
-          var slug = row.dataset.slug;
-          if (state.pickedSlugs.has(slug)) state.pickedSlugs.delete(slug);
-          else state.pickedSlugs.add(slug);
-          renderResult();
-        });
-      });
-    }
-
-    function renderSummary() {
-      var items = state.modules.filter(function (m) { return m.is_base || state.pickedSlugs.has(m.slug); });
-      var baseTotal = items.reduce(function (s, m) { return s + (m.price_cents || 0); }, 0);
-      var total = applyCoupon(baseTotal);
-      var html = items.map(function (m) {
-        return '<div class="summary-row"><span class="n">' + escapeHtml(m.name) + '</span>' +
-               '<span>' + ((m.price_cents || 0) === 0 ? '—' : brl(m.price_cents)) + '</span></div>';
-      }).join('');
-      if (state.validCoupon) {
-        html += '<div class="summary-row"><span class="n">Cupom ' + escapeHtml(state.validCoupon.code) + '</span>' +
-                '<span style="color:#059669">-' + brl(baseTotal - total) + '</span></div>';
-      }
-      document.getElementById('summary-items').innerHTML = html;
-      document.getElementById('summary-total').textContent = brl(total);
-    }
-
-    function applyCoupon(base) {
-      if (!state.validCoupon) return base;
-      if (state.validCoupon.discount_type === 'percent') return Math.round(base * (1 - state.validCoupon.discount_value / 100));
-      return Math.max(0, base - state.validCoupon.discount_value);
-    }
-
-    document.getElementById('btn-coupon').addEventListener('click', function () {
-      var code = (document.getElementById('coupon_code').value || '').trim().toUpperCase();
-      var fb = document.getElementById('coupon-fb');
-      if (!code) { state.validCoupon = null; fb.textContent = ''; renderSummary(); return; }
-      fb.className = 'coupon-fb'; fb.textContent = 'Validando...';
-      fetch(API_BASE + '/coupons/validate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: code }),
-      })
-        .then(function (r) { return r.json(); })
-        .then(function (res) {
-          if (res.valid && res.coupon) {
-            state.validCoupon = res.coupon;
-            fb.className = 'coupon-fb ok'; fb.textContent = '✓ ' + (res.discount_display || 'Cupom aplicado');
-          } else {
-            state.validCoupon = null;
-            fb.className = 'coupon-fb err'; fb.textContent = res.error || 'Cupom inválido';
-          }
-          renderSummary();
-        })
-        .catch(function () { fb.className = 'coupon-fb err'; fb.textContent = 'Erro ao validar'; });
-    });
-
-    document.getElementById('form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (state.submitting) return;
-      var form = e.target;
-      var data = {
-        company_name: (form.company_name.value || '').trim(),
-        admin_name: (form.admin_name.value || '').trim(),
-        admin_email: (form.admin_email.value || '').trim(),
-        admin_phone: (form.admin_phone.value || '').trim() || null,
-        module_slugs: Array.from(state.pickedSlugs),
-        coupon_code: state.validCoupon ? state.validCoupon.code : null,
-        journey_answers: state.answers,
-      };
-      state.submitting = true;
-      var btn = document.getElementById('btn-submit');
-      btn.disabled = true; btn.textContent = 'Enviando...';
-      fetch(API_BASE + '/checkout/intent', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-        .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
-        .then(function (res) {
-          if (res.status >= 400) throw new Error(res.body.error || 'Erro');
-          document.querySelector('.elevator-body').innerHTML =
-            '<div class="success-wrap">' +
-              '<div class="icon">✓</div>' +
-              '<h2>Solicitação recebida</h2>' +
-              '<p>Nossa equipe entrará em contato em breve para ativar seu BRM.</p>' +
-              '<p style="margin-top:10px;font-size:12px"><strong>' + escapeHtml(data.admin_email) + '</strong></p>' +
-            '</div>';
-        })
-        .catch(function (err) {
-          alert('Erro ao enviar: ' + (err.message || err));
-          btn.disabled = false; btn.textContent = 'Começar 7 dias grátis';
-          state.submitting = false;
-        });
-    });
-
-    /* Helpers */
-    function brl(cents) { return 'R$ ' + (cents / 100).toFixed(2).replace('.', ','); }
     function escapeHtml(s) {
       return String(s || '').replace(/[&<>"']/g, function (c) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
       });
     }
-    function escapeAttr(s) { return escapeHtml(s); }
+
+    fetch(API_BASE + '/public/modules')
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        var modules = res.data || [];
+        renderPricing(modules);
+      })
+      .catch(function (err) {
+        console.warn('[pricing] falha:', err);
+        document.getElementById('pricing-grid').innerHTML =
+          '<div class="pricing-loading">Não foi possível carregar os planos. Tente recarregar a página.</div>';
+      });
+
+    function renderPricing(modules) {
+      var html = PLANS.map(function (plan) {
+        var selected = modules.filter(function (m) { return plan.slugs.indexOf(m.slug) >= 0; });
+        var totalCents = selected.reduce(function (s, m) { return s + (m.price_cents || 0); }, 0);
+        var priceHtml;
+        if (totalCents === 0) {
+          priceHtml = '<div class="plan-price"><span class="amount">Grátis</span></div>' +
+                     '<div class="plan-price-note">para sempre, sem cartão</div>';
+        } else {
+          var reais = Math.floor(totalCents / 100);
+          var cents = totalCents % 100;
+          priceHtml = '<div class="plan-price">' +
+                       '<span class="currency">R$</span>' +
+                       '<span class="amount">' + reais + '</span>' +
+                       (cents > 0 ? '<span class="suffix">,' + String(cents).padStart(2,'0') + '</span>' : '') +
+                       '<span class="suffix">/mês</span>' +
+                     '</div>' +
+                     '<div class="plan-price-note">7 dias grátis para experimentar</div>';
+        }
+        var featuresHtml = modules.map(function (m) {
+          var included = plan.slugs.indexOf(m.slug) >= 0;
+          return '<li' + (included ? '' : ' data-off') + '>' + escapeHtml(m.name) + '</li>';
+        }).join('');
+        var badgeHtml = plan.badge ? '<span class="plan-badge">' + escapeHtml(plan.badge) + '</span>' : '';
+        var featured = plan.badge ? ' featured' : '';
+        return (
+          '<div class="plan-card' + featured + '">' +
+            badgeHtml +
+            '<div class="plan-name">' + escapeHtml(plan.name) + '</div>' +
+            '<div class="plan-desc">' + escapeHtml(plan.desc) + '</div>' +
+            priceHtml +
+            '<a href="' + escapeHtml(plan.cta.href) + '" class="plan-cta ' + plan.cta.variant + '">' + escapeHtml(plan.cta.text) + '</a>' +
+            '<ul class="plan-features">' + featuresHtml + '</ul>' +
+          '</div>'
+        );
+      }).join('');
+      document.getElementById('pricing-grid').innerHTML = html;
+    }
   </script>
 </body>
 </html>
