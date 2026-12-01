@@ -906,9 +906,6 @@
     function buildBuildingsSVG() {
       var parts = '';
 
-      // Litoral desenhado PRIMEIRO (fica no fundo, atras dos predios)
-      parts += buildCoastlineSVG();
-
       // Renderiza cada camada do fundo pra frente (z-order correto)
       LAYERS.forEach(function (layer, layerIdx) {
         var layerOpts = {
@@ -928,11 +925,12 @@
         });
       });
 
-      // Filtro de glow pras janelas acesas vazarem luz
+      // Glow bem sutil — apenas 0.8 de blur pra nao vazar luz pra fora
+      // do predio e nao criar auras amarelas no entorno
       var defs =
         '<defs>' +
-          '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%">' +
-            '<feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>' +
+          '<filter id="glow" x="-10%" y="-10%" width="120%" height="120%">' +
+            '<feGaussianBlur stdDeviation="0.8" result="coloredBlur"/>' +
             '<feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>' +
           '</filter>' +
         '</defs>';
