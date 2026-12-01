@@ -56,21 +56,21 @@
       position: absolute; inset: 0;
       overflow: hidden;
     }
-    /* ELEVADOR: imagem alta (300vh) posicionada de forma que o estado
-       INICIAL mostre a BASE dos predios (rodape da imagem). Conforme a
-       animacao progride, a cena desce 200vh ate revelar os topos + ceu
-       no final. Loop infinito reinicia na base. */
+    /* ELEVADOR: estado INICIAL enquadra a regiao media-alta dos predios
+       (como na referencia que o Sam mandou). Conforme a animacao progride
+       150vh, a cena sobe revelando topos de predios + ceu. Loop infinito
+       reinicia nesta mesma posicao inicial. */
     .skyline-stage {
       position: absolute;
       left: 0; right: 0;
-      top: -200vh;             /* comeca mostrando a BASE dos predios */
+      top: -100vh;             /* enquadra meio-alto dos predios inicialmente */
       height: 300vh;
       pointer-events: none;
-      animation: elevator-ride 55s linear infinite;
+      animation: elevator-ride 50s linear infinite;
     }
     @keyframes elevator-ride {
-      from { transform: translateY(0); }        /* viewport mostra BASE dos predios */
-      to   { transform: translateY(200vh); }    /* viewport mostra TOPO + ceu */
+      from { transform: translateY(0); }        /* predios dominando a viewport */
+      to   { transform: translateY(150vh); }    /* ceu + topos revelados */
     }
     .skyline-stage svg {
       width: 100%; height: 100%; display: block;
