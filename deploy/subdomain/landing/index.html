@@ -4,260 +4,896 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>BRM — Business Relationship Management</title>
-  <meta name="description" content="CRM imobiliário focado em inteligência para tomada de decisão. Gestão de negócios, clientes, atendimentos e imóveis em um só lugar." />
+  <meta name="description" content="CRM imobiliário com IA integrada. Monte o seu em 2 minutos." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
-      --brand: #0c343d;
-      --brand-dark: #061e24;
-      --brand-light: #2a5766;
-      --accent: #10b981;
-      --text: #0f172a;
-      --muted: #64748b;
-      --bg: #ffffff;
-      --surface: #f8fafc;
+      --brand: #061e24;          /* verde escuro BRM — fundo */
+      --brand-mid: #0c343d;      /* verde medio */
+      --brand-glow: #1a5f70;     /* verde glow */
+      --accent: #10b981;         /* verde neon — acento */
+      --accent-cyan: #22d3ee;    /* ciano suporte */
+      --text: #e6f4f1;           /* branco esverdeado */
+      --text-dim: #9fb8c4;       /* cinza esverdeado */
+      --border: rgba(255,255,255,0.08);
     }
     html, body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background: var(--brand);
       color: var(--text);
-      background: var(--bg);
-      line-height: 1.6;
+      line-height: 1.5;
+      overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
     }
 
-    header {
-      position: sticky; top: 0; z-index: 10;
-      background: rgba(255,255,255,0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid #e5e7eb;
+    /* ======================================================================
+       EFEITO DE FUNDO: cosmos dinamico — camadas de gradiente radial que
+       se movem lentamente, cria sensacao de profundidade e movimento sem
+       ser invasivo.
+       ====================================================================== */
+    .cosmos {
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse at 20% 30%, rgba(16,185,129,0.12) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 70%, rgba(34,211,238,0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 50%, rgba(26,95,112,0.15) 0%, transparent 60%),
+        var(--brand);
+      animation: cosmos-shift 20s ease-in-out infinite;
     }
-    .nav {
-      max-width: 1120px; margin: 0 auto; padding: 16px 24px;
-      display: flex; align-items: center; justify-content: space-between;
+    @keyframes cosmos-shift {
+      0%, 100% { background-position: 0% 0%, 100% 100%, 50% 50%, 0 0; }
+      50%      { background-position: 10% -10%, 90% 110%, 60% 40%, 0 0; }
     }
-    .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; color: var(--brand); }
-    .logo-mark {
-      width: 28px; height: 28px; border-radius: 8px;
-      background: var(--brand);
-      display: inline-flex; align-items: center; justify-content: center;
-      color: #fff; font-size: 14px; font-weight: 800;
-    }
-    .nav-cta {
-      background: var(--brand); color: #fff;
-      padding: 10px 20px; border-radius: 8px;
-      text-decoration: none; font-weight: 600; font-size: 14px;
-      transition: background 0.15s;
-    }
-    .nav-cta:hover { background: var(--brand-light); }
 
-    .hero {
-      max-width: 1120px; margin: 0 auto;
-      padding: 80px 24px 60px;
-      text-align: center;
-    }
-    .hero h1 {
-      font-size: clamp(32px, 5vw, 56px);
-      font-weight: 800;
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-      color: var(--brand);
-      margin-bottom: 24px;
-    }
-    .hero .accent { color: var(--accent); }
-    .hero p {
-      font-size: clamp(16px, 1.8vw, 20px);
-      color: var(--muted);
-      max-width: 640px; margin: 0 auto 40px;
-    }
-    .hero-ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-    .btn {
-      display: inline-block;
-      padding: 14px 28px; border-radius: 10px;
-      font-weight: 600; font-size: 16px;
-      text-decoration: none;
-      transition: all 0.15s;
-    }
-    .btn-primary { background: var(--brand); color: #fff; }
-    .btn-primary:hover { background: var(--brand-light); transform: translateY(-1px); }
-    .btn-secondary { background: transparent; color: var(--brand); border: 2px solid var(--brand); }
-    .btn-secondary:hover { background: var(--brand); color: #fff; }
-
-    .features {
-      max-width: 1120px; margin: 0 auto;
-      padding: 60px 24px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 32px;
-    }
-    .feature {
-      padding: 32px 24px;
-      background: var(--surface);
-      border-radius: 12px;
-      border: 1px solid #e5e7eb;
-    }
-    .feature-icon {
-      width: 48px; height: 48px;
-      background: var(--brand); color: #fff;
-      border-radius: 10px;
+    /* ======================================================================
+       STAGE: container principal que troca entre hero/wizard/resultado
+       ====================================================================== */
+    .stage {
+      position: relative; z-index: 1;
+      min-height: 100vh;
       display: flex; align-items: center; justify-content: center;
+      padding: 40px 24px;
+    }
+    .stage-view {
+      display: none;
+      width: 100%;
+      animation: view-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+    }
+    .stage-view.active { display: block; }
+    @keyframes view-in {
+      from { opacity: 0; transform: translateY(20px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ======================================================================
+       VIEW 1 — HERO com cerebro central
+       ====================================================================== */
+    .hero {
+      text-align: center;
+      display: flex; flex-direction: column; align-items: center;
+    }
+
+    /* "Cerebro" = varias camadas circulares sobrepostas com glow + animacoes
+       diferentes de rotacao/respiracao — passa sensacao organica. */
+    .brain {
+      position: relative;
+      width: min(85vw, 560px);
+      height: min(85vw, 560px);
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Anel orbital externo — gira lentamente, cria referencia visual */
+    .brain::before {
+      content: '';
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      border: 1px solid rgba(16,185,129,0.25);
+      box-shadow:
+        inset 0 0 60px rgba(16,185,129,0.1),
+        0 0 80px rgba(16,185,129,0.15);
+      animation: orbit 40s linear infinite;
+    }
+    @keyframes orbit { to { transform: rotate(360deg); } }
+
+    /* Segundo anel — gira em sentido contrario mais rapido */
+    .brain::after {
+      content: '';
+      position: absolute; inset: 8%;
+      border-radius: 50%;
+      border: 1px solid rgba(34,211,238,0.15);
+      box-shadow: 0 0 40px rgba(34,211,238,0.08);
+      animation: orbit 25s linear infinite reverse;
+    }
+
+    /* Nucleo com gradient que respira */
+    .brain-core {
+      position: relative;
+      width: 72%; height: 72%;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(16,185,129,0.25) 0%, transparent 50%),
+        radial-gradient(circle at 70% 70%, rgba(34,211,238,0.18) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(12,52,61,0.4) 0%, rgba(6,30,36,0.2) 70%);
+      box-shadow:
+        inset 0 0 80px rgba(16,185,129,0.15),
+        0 0 100px rgba(16,185,129,0.3),
+        0 0 40px rgba(34,211,238,0.2);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 48px 32px;
+      animation: breathe 6s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); box-shadow: inset 0 0 80px rgba(16,185,129,0.15), 0 0 100px rgba(16,185,129,0.3), 0 0 40px rgba(34,211,238,0.2); }
+      50%      { transform: scale(1.03); box-shadow: inset 0 0 100px rgba(16,185,129,0.25), 0 0 140px rgba(16,185,129,0.45), 0 0 60px rgba(34,211,238,0.3); }
+    }
+
+    /* Sinapses: pontinhos luminosos ao redor do nucleo pra densidade visual */
+    .synapse {
+      position: absolute;
+      width: 4px; height: 4px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 12px var(--accent), 0 0 24px rgba(16,185,129,0.5);
+      animation: synapse-pulse 3s ease-in-out infinite;
+    }
+    .synapse:nth-child(1) { top: 12%; left: 20%; animation-delay: 0s; }
+    .synapse:nth-child(2) { top: 18%; right: 15%; animation-delay: 0.5s; background: var(--accent-cyan); box-shadow: 0 0 12px var(--accent-cyan), 0 0 24px rgba(34,211,238,0.5); }
+    .synapse:nth-child(3) { bottom: 18%; left: 12%; animation-delay: 1s; }
+    .synapse:nth-child(4) { bottom: 10%; right: 20%; animation-delay: 1.5s; background: var(--accent-cyan); box-shadow: 0 0 12px var(--accent-cyan), 0 0 24px rgba(34,211,238,0.5); }
+    .synapse:nth-child(5) { top: 50%; left: 5%; animation-delay: 2s; }
+    .synapse:nth-child(6) { top: 50%; right: 5%; animation-delay: 2.5s; }
+    @keyframes synapse-pulse {
+      0%, 100% { opacity: 0.3; transform: scale(1); }
+      50%      { opacity: 1; transform: scale(1.5); }
+    }
+
+    /* Conteudo dentro do nucleo */
+    .brain-logo {
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 900;
+      letter-spacing: 0.15em;
+      color: var(--text);
       margin-bottom: 20px;
+      text-shadow: 0 0 20px rgba(16,185,129,0.5);
+      display: flex; align-items: center; gap: 12px;
     }
-    .feature-icon svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .feature h3 {
-      font-size: 18px; font-weight: 700;
-      color: var(--brand); margin-bottom: 8px;
+    .brain-logo .mark {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-cyan) 100%);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--brand); font-weight: 900; font-size: 24px;
+      box-shadow: 0 0 20px rgba(16,185,129,0.6);
     }
-    .feature p { color: var(--muted); font-size: 15px; }
-    .hero-trust {
-      margin-top: 24px; display: flex; gap: 20px; justify-content: center;
-      flex-wrap: wrap; color: var(--muted); font-size: 14px;
+    .brain-tagline {
+      font-size: clamp(14px, 1.8vw, 18px);
+      font-weight: 400;
+      color: var(--text-dim);
+      max-width: 340px;
+      line-height: 1.6;
+      margin-bottom: 32px;
     }
-    .hero-trust span { display: inline-flex; align-items: center; gap: 6px; }
-    .hero-trust svg { width: 16px; height: 16px; stroke: var(--accent); fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-
-    .cta-section {
-      background: var(--brand);
-      color: #fff;
-      text-align: center;
-      padding: 80px 24px;
-      margin-top: 60px;
-    }
-    .cta-section h2 {
-      font-size: clamp(26px, 3.5vw, 40px);
-      font-weight: 800;
-      margin-bottom: 16px;
-    }
-    .cta-section p {
-      color: rgba(255,255,255,0.75);
-      font-size: 18px;
-      max-width: 540px; margin: 0 auto 32px;
-    }
-    .cta-section .btn-primary {
-      background: var(--accent); color: #fff;
-    }
-    .cta-section .btn-primary:hover { background: #059669; }
-
-    footer {
-      max-width: 1120px; margin: 0 auto;
-      padding: 32px 24px;
-      color: var(--muted);
+    .brain-tagline strong { color: var(--text); font-weight: 600; }
+    .brain-cta {
+      background: transparent;
+      border: 1px solid rgba(16,185,129,0.4);
+      color: var(--text);
+      padding: 14px 20px;
+      border-radius: 999px;
+      font-family: inherit;
       font-size: 14px;
-      text-align: center;
-      border-top: 1px solid #e5e7eb;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 10px;
+      transition: all 0.3s;
+      box-shadow: 0 0 20px rgba(16,185,129,0.2);
     }
-    footer a { color: var(--brand); text-decoration: none; font-weight: 500; }
-    footer a:hover { text-decoration: underline; }
+    .brain-cta:hover {
+      background: rgba(16,185,129,0.1);
+      border-color: var(--accent);
+      box-shadow: 0 0 40px rgba(16,185,129,0.4);
+      transform: translateY(-2px);
+    }
+    .brain-cta svg {
+      width: 18px; height: 18px;
+      stroke: var(--accent);
+      fill: none; stroke-width: 2;
+      animation: arrow-bounce 2s ease-in-out infinite;
+    }
+    @keyframes arrow-bounce {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(4px); }
+    }
 
+    /* ======================================================================
+       VIEW 2 — WIZARD
+       ====================================================================== */
+    .wizard {
+      max-width: 720px; margin: 0 auto; width: 100%;
+    }
+    .wizard-progress {
+      display: flex; gap: 8px; justify-content: center; margin-bottom: 40px;
+    }
+    .wizard-progress-dot {
+      width: 36px; height: 3px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      transition: background 0.3s;
+    }
+    .wizard-progress-dot.done { background: var(--accent); }
+    .wizard-progress-dot.current { background: var(--accent-cyan); box-shadow: 0 0 12px var(--accent-cyan); }
+
+    .wizard-question {
+      text-align: center;
+      font-size: clamp(22px, 3vw, 32px);
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+    .wizard-help {
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 14px;
+      margin-bottom: 40px;
+    }
+    .wizard-options {
+      display: grid; gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+    .wizard-option {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 24px 20px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.25s;
+      position: relative;
+      color: inherit; font-family: inherit;
+    }
+    .wizard-option:hover {
+      background: rgba(16,185,129,0.06);
+      border-color: rgba(16,185,129,0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 40px rgba(16,185,129,0.15);
+    }
+    .wizard-option.selected {
+      background: rgba(16,185,129,0.1);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), 0 0 30px rgba(16,185,129,0.3);
+    }
+    .wizard-option .emoji {
+      font-size: 32px; display: block; margin-bottom: 12px;
+    }
+    .wizard-option .title {
+      font-weight: 600; color: var(--text); margin-bottom: 4px; font-size: 16px;
+    }
+    .wizard-option .sub {
+      color: var(--text-dim); font-size: 13px;
+    }
+
+    .wizard-nav {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 40px;
+    }
+    .wizard-btn {
+      background: transparent; border: 1px solid rgba(255,255,255,0.15);
+      color: var(--text-dim);
+      padding: 10px 20px; border-radius: 999px;
+      font-family: inherit; font-size: 14px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .wizard-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.3); }
+    .wizard-btn.primary {
+      background: var(--accent); border-color: var(--accent); color: var(--brand);
+      font-weight: 600;
+    }
+    .wizard-btn.primary:hover { background: #0e9d6f; box-shadow: 0 0 30px rgba(16,185,129,0.4); }
+    .wizard-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .wizard-btn:disabled:hover { color: var(--text-dim); border-color: rgba(255,255,255,0.15); background: transparent; box-shadow: none; }
+
+    /* ======================================================================
+       VIEW 3 — RESULTADO + form
+       ====================================================================== */
+    .result {
+      max-width: 880px; margin: 0 auto; width: 100%;
+    }
+    .result-header {
+      text-align: center; margin-bottom: 40px;
+    }
+    .result-header h1 {
+      font-size: clamp(26px, 3.5vw, 36px);
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .result-header p { color: var(--text-dim); }
+
+    .result-grid {
+      display: grid; grid-template-columns: 1fr 380px; gap: 32px;
+    }
+    @media (max-width: 860px) {
+      .result-grid { grid-template-columns: 1fr; }
+    }
+
+    .result-modules h3, .result-form h3, .result-summary h3 {
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--text-dim); margin-bottom: 16px; font-weight: 600;
+    }
+    .module-row {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 10px;
+      display: flex; align-items: flex-start; gap: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .module-row:hover { border-color: rgba(16,185,129,0.3); }
+    .module-row.selected { background: rgba(16,185,129,0.08); border-color: var(--accent); }
+    .module-row.base {
+      background: rgba(34,211,238,0.06); border-color: rgba(34,211,238,0.3);
+      cursor: default;
+    }
+    .module-check {
+      width: 20px; height: 20px; border-radius: 6px;
+      border: 2px solid rgba(255,255,255,0.2);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 2px;
+      transition: all 0.2s;
+      color: var(--brand);
+      font-weight: 900; font-size: 13px;
+    }
+    .module-row.selected .module-check { background: var(--accent); border-color: var(--accent); }
+    .module-row.base .module-check { background: var(--accent-cyan); border-color: var(--accent-cyan); color: var(--brand); }
+    .module-row-body { flex: 1; }
+    .module-row-header {
+      display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+    .module-row-name { font-weight: 600; color: var(--text); font-size: 15px; }
+    .module-row-price { color: var(--accent); font-weight: 600; font-size: 14px; white-space: nowrap; }
+    .module-row-price.free { color: var(--text-dim); font-weight: 400; }
+    .module-row-desc { color: var(--text-dim); font-size: 13px; }
+
+    .result-sidebar { position: sticky; top: 24px; align-self: start; display: flex; flex-direction: column; gap: 20px; }
+    @media (max-width: 860px) { .result-sidebar { position: static; } }
+
+    .result-summary, .result-form {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .summary-row {
+      display: flex; justify-content: space-between; padding: 8px 0;
+      font-size: 13px; color: var(--text-dim);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .summary-row:last-of-type { border-bottom: none; }
+    .summary-row .name { color: var(--text); }
+    .summary-total {
+      margin-top: 12px; padding-top: 16px;
+      border-top: 2px solid rgba(255,255,255,0.1);
+      display: flex; justify-content: space-between; align-items: baseline;
+    }
+    .summary-total .label { font-weight: 600; font-size: 14px; }
+    .summary-total .value { font-size: 28px; font-weight: 800; color: var(--accent); text-shadow: 0 0 12px rgba(16,185,129,0.4); }
+    .trial-note {
+      margin-top: 12px; padding: 10px 14px;
+      background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.25);
+      color: var(--accent); border-radius: 8px;
+      font-size: 13px; font-weight: 500;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; }
+    .field input {
+      width: 100%; padding: 11px 14px;
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      color: var(--text); font-size: 14px; font-family: inherit;
+    }
+    .field input::placeholder { color: rgba(255,255,255,0.3); }
+    .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16,185,129,0.15); }
+    .coupon-row { display: flex; gap: 8px; }
+    .coupon-row input { flex: 1; text-transform: uppercase; }
+    .coupon-btn {
+      background: transparent; border: 1px solid rgba(255,255,255,0.15);
+      color: var(--text); padding: 10px 14px; border-radius: 10px;
+      font-family: inherit; font-size: 13px; cursor: pointer;
+    }
+    .coupon-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .coupon-fb { font-size: 11px; margin-top: 4px; }
+    .coupon-fb.ok { color: var(--accent); }
+    .coupon-fb.err { color: #f87171; }
+
+    .submit-btn {
+      width: 100%; padding: 14px;
+      background: linear-gradient(135deg, var(--accent) 0%, #0e9d6f 100%);
+      border: none; border-radius: 10px;
+      color: var(--brand); font-weight: 700; font-size: 15px;
+      cursor: pointer; font-family: inherit;
+      margin-top: 8px;
+      box-shadow: 0 0 20px rgba(16,185,129,0.3);
+      transition: all 0.2s;
+    }
+    .submit-btn:hover { box-shadow: 0 0 40px rgba(16,185,129,0.5); transform: translateY(-1px); }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .success-screen {
+      text-align: center; padding: 60px 24px;
+      max-width: 540px; margin: 40px auto;
+      background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.25);
+      border-radius: 20px;
+    }
+    .success-screen .icon {
+      width: 64px; height: 64px; border-radius: 50%;
+      background: var(--accent); margin: 0 auto 20px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--brand); font-weight: 900; font-size: 32px;
+      box-shadow: 0 0 40px rgba(16,185,129,0.5);
+    }
+    .success-screen h2 { color: var(--text); font-size: 24px; margin-bottom: 12px; }
+    .success-screen p { color: var(--text-dim); }
+
+    /* Mini-topbar (aparece do view 2 em diante) */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0;
+      padding: 16px 24px; z-index: 5;
+      display: none; justify-content: space-between; align-items: center;
+      background: linear-gradient(180deg, rgba(6,30,36,0.9) 0%, transparent 100%);
+    }
+    .topbar.active { display: flex; }
+    .topbar-logo {
+      font-size: 18px; font-weight: 800;
+      color: var(--text); display: flex; align-items: center; gap: 10px; text-decoration: none;
+    }
+    .topbar-logo .mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-cyan) 100%);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--brand); font-weight: 900; font-size: 14px;
+    }
+    .topbar-login {
+      color: var(--text-dim); text-decoration: none; font-size: 14px;
+      padding: 8px 16px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.15);
+      transition: all 0.2s;
+    }
+    .topbar-login:hover { color: var(--text); border-color: rgba(255,255,255,0.3); }
   </style>
 </head>
 <body>
+  <div class="cosmos"></div>
 
-  <header>
-    <nav class="nav">
-      <a href="/" class="logo">
-        <span class="logo-mark">B</span>
-        BRM
-      </a>
-      <a href="https://app.brm.tec.br" class="nav-cta">Entrar no sistema</a>
-    </nav>
+  <header class="topbar" id="topbar">
+    <a href="/" class="topbar-logo"><span class="mark">B</span> BRM</a>
+    <a href="https://app.brm.tec.br" class="topbar-login">Entrar</a>
   </header>
 
-  <section class="hero">
-    <h1>O CRM imobiliário que <span class="accent">transforma</span> dados em decisões</h1>
-    <p>
-      Gestão completa de negócios, clientes, atendimentos e imóveis em um só lugar.
-      Inteligência para você saber onde investir seu tempo.
-    </p>
-    <div class="hero-ctas">
-      <a href="/planos.html" class="btn btn-primary">Começar 7 dias grátis</a>
-      <a href="#features" class="btn btn-secondary">Ver recursos</a>
-    </div>
-    <div class="hero-trust">
-      <span><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Sem cartão para o trial</span>
-      <span><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Cancele quando quiser</span>
-      <span><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Dados em servidor no Brasil</span>
-    </div>
-  </section>
+  <main class="stage">
+    <!-- ================= VIEW 1 — HERO ================= -->
+    <div class="stage-view active" id="view-hero">
+      <div class="hero">
+        <div class="brain">
+          <span class="synapse"></span>
+          <span class="synapse"></span>
+          <span class="synapse"></span>
+          <span class="synapse"></span>
+          <span class="synapse"></span>
+          <span class="synapse"></span>
 
-  <section class="features" id="features">
-    <div class="feature">
-      <div class="feature-icon">
-        <!-- Kanban -->
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="14" rx="1"/><rect x="10" y="3" width="6" height="10" rx="1"/><rect x="17" y="3" width="4" height="7" rx="1"/></svg>
+          <div class="brain-core">
+            <div class="brain-logo">
+              <span class="mark">B</span>
+              BRM
+            </div>
+            <p class="brain-tagline">
+              Seu CRM imobiliário <strong>construído em torno da sua operação</strong>.
+              IA integrada, módulos sob medida, pronto em 2 minutos.
+            </p>
+            <button class="brain-cta" id="btn-start">
+              Montar meu BRM
+              <svg viewBox="0 0 24 24"><polyline points="7 10 12 15 17 10"/></svg>
+            </button>
+          </div>
+        </div>
       </div>
-      <h3>Negócios</h3>
-      <p>Funil visual estilo Kanban. Cada etapa do processo de venda rastreada automaticamente.</p>
     </div>
-    <div class="feature">
-      <div class="feature-icon">
-        <!-- Users -->
-        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      </div>
-      <h3>Clientes</h3>
-      <p>Histórico unificado por cliente — atendimentos, visitas, propostas e follow-ups.</p>
-    </div>
-    <div class="feature">
-      <div class="feature-icon">
-        <!-- Chat -->
-        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      </div>
-      <h3>WhatsApp integrado</h3>
-      <p>Conversas do WhatsApp dentro do CRM. Nada cai no esquecimento entre apps.</p>
-    </div>
-    <div class="feature">
-      <div class="feature-icon">
-        <!-- Home/key -->
-        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-      </div>
-      <h3>Imóveis</h3>
-      <p>Catálogo com fotos, vitrine pública e indicação inteligente baseada no perfil do cliente.</p>
-    </div>
-    <div class="feature">
-      <div class="feature-icon">
-        <!-- Sparkle/IA -->
-        <svg viewBox="0 0 24 24"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z"/><path d="M19 14l.9 2.7L22 17.5l-2.1.8L19 21l-.9-2.7L16 17.5l2.1-.8z"/></svg>
-      </div>
-      <h3>Resumo automático com IA</h3>
-      <p>Pausa de 15 min na conversa? O sistema resume o atendimento sozinho e salva na timeline.</p>
-    </div>
-    <div class="feature">
-      <div class="feature-icon">
-        <!-- Calendar -->
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-      </div>
-      <h3>Agenda sincronizada</h3>
-      <p>Compromissos manuais + Google Calendar num feed só. Visita marcada vira follow-up automaticamente.</p>
-    </div>
-    <div class="feature">
-      <div class="feature-icon">
-        <!-- Chart/analytics -->
-        <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-      </div>
-      <h3>Analytics em tempo real</h3>
-      <p>Painéis com atendimentos, visitas, taxa de conversão e previsão de VGV — atualizados ao vivo.</p>
-    </div>
-    <div class="feature">
-      <div class="feature-icon">
-        <!-- Team -->
-        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M22 11h-6"/></svg>
-      </div>
-      <h3>Múltiplos corretores</h3>
-      <p>Cada corretor com seu login, permissões por módulo e indicadores individuais do funil.</p>
-    </div>
-  </section>
 
-  <section class="cta-section">
-    <h2>Pronto para organizar seu escritório?</h2>
-    <p>Monte seu plano e teste grátis por 7 dias.</p>
-    <a href="/planos.html" class="btn btn-primary">Ver planos</a>
-  </section>
+    <!-- ================= VIEW 2 — WIZARD ================= -->
+    <div class="stage-view" id="view-wizard">
+      <div class="wizard">
+        <div class="wizard-progress" id="progress"></div>
+        <h2 class="wizard-question" id="q-title"></h2>
+        <p class="wizard-help" id="q-help"></p>
+        <div class="wizard-options" id="q-options"></div>
+        <div class="wizard-nav">
+          <button class="wizard-btn" id="btn-back">Voltar</button>
+          <button class="wizard-btn primary" id="btn-next" disabled>Continuar</button>
+        </div>
+      </div>
+    </div>
 
-  <footer>
-    <p>&copy; 2026 BRM — Business Relationship Management · <a href="https://app.brm.tec.br">Acessar sistema</a></p>
-  </footer>
+    <!-- ================= VIEW 3 — RESULTADO ================= -->
+    <div class="stage-view" id="view-result">
+      <div class="result">
+        <div class="result-header">
+          <h1>Seu BRM recomendado</h1>
+          <p>Baseado nas suas respostas. Você pode ajustar os módulos antes de finalizar.</p>
+        </div>
+        <div class="result-grid">
+          <div class="result-modules" id="result-modules">
+            <h3>Módulos</h3>
+            <!-- preenchido via JS -->
+          </div>
+          <aside class="result-sidebar">
+            <div class="result-summary">
+              <h3>Resumo</h3>
+              <div id="summary-items"></div>
+              <div class="summary-total">
+                <span class="label">Total/mês</span>
+                <span class="value" id="summary-total">R$ 0,00</span>
+              </div>
+              <div class="trial-note">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+                7 dias grátis — sem cartão para começar
+              </div>
+            </div>
+            <div class="result-form">
+              <h3>Seus dados</h3>
+              <form id="form">
+                <div class="field"><label>Empresa / Imobiliária</label><input name="company_name" required placeholder="Imobiliária Horizonte"></div>
+                <div class="field"><label>Seu nome</label><input name="admin_name" required placeholder="Samuel Ferraz"></div>
+                <div class="field"><label>Seu email</label><input type="email" name="admin_email" required placeholder="voce@suaempresa.com"></div>
+                <div class="field"><label>Telefone (opcional)</label><input name="admin_phone" placeholder="(48) 98888-8888"></div>
+                <div class="field">
+                  <label>Cupom de desconto</label>
+                  <div class="coupon-row">
+                    <input name="coupon_code" id="coupon_code" placeholder="CÓDIGO">
+                    <button type="button" class="coupon-btn" id="btn-coupon">Aplicar</button>
+                  </div>
+                  <div id="coupon-fb" class="coupon-fb"></div>
+                </div>
+                <button type="submit" class="submit-btn" id="btn-submit">Começar 7 dias grátis</button>
+              </form>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </main>
 
+  <script>
+    /* ================================================================
+       Configuracao
+       ================================================================ */
+    var API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      ? 'http://localhost:3001/api'
+      : 'https://app.brm.tec.br/api';
+
+    /* Jornada — 6 perguntas. Cada opcao pode marcar (ou nao) slugs de
+       modulo. O "weight" ajuda a resolver conflitos (ex: usuario diz
+       solo e depois escolhe "alta demanda" — preferimos recomendar
+       multi-user). */
+    var JOURNEY = [
+      {
+        id: 'team',
+        title: 'Quantos corretores atuam no escritório?',
+        help: 'Isso ajuda a calibrar permissoes e seats.',
+        options: [
+          { emoji: '👤', title: 'Só eu',        sub: 'Operacao solo',           modules: [] },
+          { emoji: '👥', title: '2 a 5',        sub: 'Equipe pequena',          modules: ['multi_user'] },
+          { emoji: '🏢', title: '6 ou mais',    sub: 'Operacao de escritorio',  modules: ['multi_user'] },
+        ],
+      },
+      {
+        id: 'channels',
+        title: 'Como voce conversa com clientes?',
+        help: 'Vamos ligar o canal certo ao CRM.',
+        options: [
+          { emoji: '💬', title: 'WhatsApp direto',    sub: 'Principal canal de venda',   modules: ['whatsapp'] },
+          { emoji: '☎️', title: 'Telefone e email',   sub: 'Modelo tradicional',         modules: [] },
+          { emoji: '🌐', title: 'Varios canais',      sub: 'WhatsApp, Instagram, email', modules: ['whatsapp'] },
+        ],
+      },
+      {
+        id: 'ai',
+        title: 'Quer resumo automático dos atendimentos via IA?',
+        help: 'A cada pausa de 15min numa conversa, o BRM registra o resumo sozinho.',
+        options: [
+          { emoji: '🤖', title: 'Sim, essencial',  sub: 'Perco tempo registrando atendimento', modules: ['ai_summary'] },
+          { emoji: '🤔', title: 'Talvez depois',   sub: 'Quero avaliar primeiro',              modules: [] },
+        ],
+      },
+      {
+        id: 'calendar',
+        title: 'Integrar sua agenda com Google Calendar?',
+        help: 'Compromissos aparecem junto com os atendimentos do BRM.',
+        options: [
+          { emoji: '📅', title: 'Sim, uso Google',   sub: 'Todos os eventos num feed so',  modules: ['google_calendar'] },
+          { emoji: '🗒️', title: 'Não precisa',       sub: 'Uso outra agenda ou nenhuma',    modules: [] },
+        ],
+      },
+      {
+        id: 'leads',
+        title: 'Já faz anúncios no Meta Ads ou Google?',
+        help: 'Capturamos leads automaticamente via webhook e integracao com formularios.',
+        options: [
+          { emoji: '📢', title: 'Faço anúncios',    sub: 'Preciso capturar leads direto',  modules: ['leads_capture'] },
+          { emoji: '🚫', title: 'Ainda não',        sub: 'So atendo organico/indicacao',   modules: [] },
+        ],
+      },
+      {
+        id: 'analytics',
+        title: 'Quer painéis avançados além dos indicadores básicos?',
+        help: 'Taxa de conversao por etapa, previsao de VGV, atribuicao de origem.',
+        options: [
+          { emoji: '📊', title: 'Quero BI completo', sub: 'Decido pelos numeros',         modules: ['analytics_advanced'] },
+          { emoji: '📈', title: 'Básico basta',      sub: 'Indicadores gerais ja ajudam', modules: [] },
+        ],
+      },
+    ];
+
+    /* ================================================================
+       Estado
+       ================================================================ */
+    var state = {
+      step: 0,              // qual pergunta
+      answers: {},          // { [questionId]: optionIndex }
+      modules: [],          // catalogo lido da API
+      pickedSlugs: new Set(),
+      validCoupon: null,
+      submitting: false,
+    };
+
+    /* ================================================================
+       Boot
+       ================================================================ */
+    document.getElementById('btn-start').addEventListener('click', startJourney);
+
+    function startJourney() {
+      // Pre-carrega o catalogo em paralelo (vai precisar na tela final)
+      fetchModules();
+      showView('wizard');
+      document.getElementById('topbar').classList.add('active');
+      renderQuestion();
+    }
+
+    function fetchModules() {
+      if (state.modules.length) return;
+      fetch(API_BASE + '/public/modules')
+        .then(function (r) { return r.json(); })
+        .then(function (res) { state.modules = res.data || []; })
+        .catch(function (err) { console.warn('[landing] falha ao carregar modulos:', err); });
+    }
+
+    /* ================================================================
+       Views helpers
+       ================================================================ */
+    function showView(name) {
+      ['hero', 'wizard', 'result'].forEach(function (v) {
+        document.getElementById('view-' + v).classList.toggle('active', v === name);
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    /* ================================================================
+       Wizard rendering
+       ================================================================ */
+    function renderQuestion() {
+      var q = JOURNEY[state.step];
+      document.getElementById('q-title').textContent = q.title;
+      document.getElementById('q-help').textContent = q.help;
+
+      // Progress bar
+      var progress = document.getElementById('progress');
+      progress.innerHTML = JOURNEY.map(function (_, i) {
+        var cls = 'wizard-progress-dot';
+        if (i < state.step) cls += ' done';
+        else if (i === state.step) cls += ' current';
+        return '<span class="' + cls + '"></span>';
+      }).join('');
+
+      // Opcoes
+      var currentAnswer = state.answers[q.id];
+      var opts = document.getElementById('q-options');
+      opts.innerHTML = q.options.map(function (opt, i) {
+        var sel = (currentAnswer === i) ? ' selected' : '';
+        return (
+          '<button type="button" class="wizard-option' + sel + '" data-idx="' + i + '">' +
+            '<span class="emoji">' + opt.emoji + '</span>' +
+            '<div class="title">' + opt.title + '</div>' +
+            '<div class="sub">' + opt.sub + '</div>' +
+          '</button>'
+        );
+      }).join('');
+
+      opts.querySelectorAll('.wizard-option').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.answers[q.id] = parseInt(btn.dataset.idx, 10);
+          renderQuestion();
+        });
+      });
+
+      document.getElementById('btn-back').disabled = state.step === 0;
+      document.getElementById('btn-next').disabled = currentAnswer === undefined;
+      document.getElementById('btn-next').textContent = (state.step === JOURNEY.length - 1) ? 'Ver meu plano' : 'Continuar';
+    }
+
+    document.getElementById('btn-back').addEventListener('click', function () {
+      if (state.step > 0) { state.step--; renderQuestion(); }
+      else { showView('hero'); document.getElementById('topbar').classList.remove('active'); }
+    });
+    document.getElementById('btn-next').addEventListener('click', function () {
+      if (state.step < JOURNEY.length - 1) { state.step++; renderQuestion(); }
+      else { showResult(); }
+    });
+
+    /* ================================================================
+       Resultado
+       ================================================================ */
+    function showResult() {
+      // Calcula modulos recomendados a partir das respostas
+      var slugs = new Set();
+      JOURNEY.forEach(function (q) {
+        var idx = state.answers[q.id];
+        if (idx === undefined) return;
+        (q.options[idx].modules || []).forEach(function (s) { slugs.add(s); });
+      });
+      state.pickedSlugs = slugs;
+
+      renderResult();
+      showView('result');
+    }
+
+    function renderResult() {
+      renderResultModules();
+      renderSummary();
+    }
+
+    function renderResultModules() {
+      var container = document.getElementById('result-modules');
+      container.innerHTML = '<h3>Módulos</h3>' + state.modules.map(function (m) {
+        var picked = m.is_base || state.pickedSlugs.has(m.slug);
+        var cls = 'module-row' + (m.is_base ? ' base' : '') + (picked ? ' selected' : '');
+        var priceClass = (m.price_cents || 0) === 0 ? 'module-row-price free' : 'module-row-price';
+        var priceLabel = (m.price_cents || 0) === 0 ? 'Grátis' : brl(m.price_cents) + '/mês';
+        return (
+          '<div class="' + cls + '" data-slug="' + escapeAttr(m.slug) + '" data-base="' + (m.is_base ? '1' : '0') + '">' +
+            '<div class="module-check">' + (picked ? '✓' : '') + '</div>' +
+            '<div class="module-row-body">' +
+              '<div class="module-row-header">' +
+                '<span class="module-row-name">' + escapeHtml(m.name) + '</span>' +
+                '<span class="' + priceClass + '">' + priceLabel + '</span>' +
+              '</div>' +
+              (m.description ? '<div class="module-row-desc">' + escapeHtml(m.description) + '</div>' : '') +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      container.querySelectorAll('.module-row').forEach(function (row) {
+        if (row.dataset.base === '1') return;
+        row.addEventListener('click', function () {
+          var slug = row.dataset.slug;
+          if (state.pickedSlugs.has(slug)) state.pickedSlugs.delete(slug);
+          else state.pickedSlugs.add(slug);
+          renderResult();
+        });
+      });
+    }
+
+    function renderSummary() {
+      var items = state.modules.filter(function (m) {
+        return m.is_base || state.pickedSlugs.has(m.slug);
+      });
+      var baseTotal = items.reduce(function (s, m) { return s + (m.price_cents || 0); }, 0);
+      var total = applyCoupon(baseTotal);
+
+      var html = items.map(function (m) {
+        return '<div class="summary-row"><span class="name">' + escapeHtml(m.name) + '</span>' +
+               '<span>' + ((m.price_cents || 0) === 0 ? '—' : brl(m.price_cents)) + '</span></div>';
+      }).join('');
+      if (state.validCoupon) {
+        html += '<div class="summary-row"><span class="name">Cupom ' + escapeHtml(state.validCoupon.code) + '</span>' +
+                '<span style="color:var(--accent)">-' + brl(baseTotal - total) + '</span></div>';
+      }
+      document.getElementById('summary-items').innerHTML = html;
+      document.getElementById('summary-total').textContent = brl(total);
+    }
+
+    function applyCoupon(base) {
+      if (!state.validCoupon) return base;
+      if (state.validCoupon.discount_type === 'percent') {
+        return Math.round(base * (1 - state.validCoupon.discount_value / 100));
+      }
+      return Math.max(0, base - state.validCoupon.discount_value);
+    }
+
+    /* Cupom */
+    document.getElementById('btn-coupon').addEventListener('click', function () {
+      var code = (document.getElementById('coupon_code').value || '').trim().toUpperCase();
+      var fb = document.getElementById('coupon-fb');
+      if (!code) { state.validCoupon = null; fb.textContent = ''; renderSummary(); return; }
+      fb.className = 'coupon-fb'; fb.textContent = 'Validando...';
+      fetch(API_BASE + '/coupons/validate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: code }),
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (res.valid && res.coupon) {
+            state.validCoupon = res.coupon;
+            fb.className = 'coupon-fb ok'; fb.textContent = '✓ ' + (res.discount_display || 'Cupom aplicado');
+          } else {
+            state.validCoupon = null;
+            fb.className = 'coupon-fb err'; fb.textContent = res.error || 'Cupom inválido';
+          }
+          renderSummary();
+        })
+        .catch(function () {
+          fb.className = 'coupon-fb err'; fb.textContent = 'Erro ao validar';
+        });
+    });
+
+    /* Submit */
+    document.getElementById('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (state.submitting) return;
+      var form = e.target;
+      var data = {
+        company_name: (form.company_name.value || '').trim(),
+        admin_name: (form.admin_name.value || '').trim(),
+        admin_email: (form.admin_email.value || '').trim(),
+        admin_phone: (form.admin_phone.value || '').trim() || null,
+        module_slugs: Array.from(state.pickedSlugs),
+        coupon_code: state.validCoupon ? state.validCoupon.code : null,
+        journey_answers: state.answers,
+      };
+      state.submitting = true;
+      var btn = document.getElementById('btn-submit');
+      btn.disabled = true; btn.textContent = 'Enviando...';
+      fetch(API_BASE + '/checkout/intent', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+        .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
+        .then(function (res) {
+          if (res.status >= 400) throw new Error(res.body.error || 'Erro');
+          document.querySelector('.stage').innerHTML =
+            '<div class="success-screen">' +
+              '<div class="icon">✓</div>' +
+              '<h2>Solicitação recebida</h2>' +
+              '<p>Nossa equipe recebeu os dados e entrará em contato por email em breve pra ativar seu BRM.</p>' +
+              '<p style="margin-top:12px;font-size:13px">Confirmação enviada para <strong style="color:var(--text)">' + escapeHtml(data.admin_email) + '</strong>.</p>' +
+            '</div>';
+        })
+        .catch(function (err) {
+          alert('Erro ao enviar: ' + (err.message || err));
+          btn.disabled = false; btn.textContent = 'Começar 7 dias grátis';
+          state.submitting = false;
+        });
+    });
+
+    /* Helpers */
+    function brl(cents) { return 'R$ ' + (cents / 100).toFixed(2).replace('.', ','); }
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+  </script>
 </body>
 </html>
