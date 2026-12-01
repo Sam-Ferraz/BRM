@@ -173,58 +173,56 @@
       position: relative; z-index: 2;
       max-width: 480px; width: 100%;
       color: var(--text);
-      border-radius: 12px;
+      border-radius: 20px;
       box-shadow:
-        0 30px 80px rgba(0,0,0,0.65),
-        0 0 0 1px rgba(255,255,255,0.1),
-        inset 0 1.5px 0 rgba(255,255,255,0.65),
-        inset 0 -1.5px 0 rgba(0,0,0,0.25);
+        0 30px 80px rgba(0,0,0,0.5),
+        0 0 0 1px rgba(255,255,255,0.08),
+        inset 0 2px 0 rgba(255,255,255,0.9);
       overflow: hidden;
       transition: max-width 0.6s ease;
-      /* FUNDO: aco inox escovado realistico — 4 camadas empilhadas.
-         1. Padrao vertical fino (fibra do inox escovado)
-         2. Reflexos horizontais sutis (brilho da iluminacao do teto)
-         3. Gradiente principal vertical (brilho superior -> sombra inferior)
-         4. Gradiente radial no centro (highlight suave como reflexo) */
+      /* FUNDO: branco com efeitos sutis — glow colorido + brilho superior */
       background:
-        /* 1. Fibra escovada vertical bem fina */
-        repeating-linear-gradient(90deg,
-          rgba(255,255,255,0)    0,
-          rgba(255,255,255,0.05) 0.5px,
-          rgba(0,0,0,0.04)       1px,
-          rgba(255,255,255,0.03) 1.5px,
-          rgba(0,0,0,0.05)       2px),
-        /* 2. Reflexo horizontal alto (iluminacao do teto do elevador) */
+        /* 1. Glow verde-agua suave no topo centro (brilho da marca) */
+        radial-gradient(ellipse at 50% -10%,
+          rgba(16,185,129,0.14) 0%,
+          rgba(34,211,238,0.06) 30%,
+          transparent 60%),
+        /* 2. Highlight branco no topo (iluminacao suave) */
         linear-gradient(180deg,
-          rgba(255,255,255,0.5) 0%,
-          rgba(255,255,255,0.1) 12%,
-          rgba(0,0,0,0)         20%,
-          rgba(0,0,0,0.05)      85%,
-          rgba(0,0,0,0.15)      100%),
-        /* 3. Highlight radial (brilho central suave) */
-        radial-gradient(ellipse at 50% 30%,
-          rgba(255,255,255,0.35) 0%,
-          rgba(255,255,255,0)    55%),
-        /* 4. Base prateada */
-        linear-gradient(180deg,
-          #d9dde1 0%,
-          #c4c9ce 48%,
-          #b7bcc1 55%,
-          #c9ced3 100%);
+          rgba(255,255,255,1) 0%,
+          rgba(255,255,255,0.95) 50%,
+          rgba(248,250,252,1) 100%);
     }
-    /* Molduras laterais (reforcam o volume metalico sem portas) */
+    /* Faixa verde-agua decorativa no topo da caixa (acento visual) */
+    .elevator::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg,
+        transparent 0%,
+        var(--accent) 25%,
+        var(--accent-cyan) 50%,
+        var(--accent) 75%,
+        transparent 100%);
+      opacity: 0.85;
+      z-index: 3;
+      animation: top-shimmer 4s ease-in-out infinite;
+    }
+    @keyframes top-shimmer {
+      0%, 100% { opacity: 0.65; }
+      50%      { opacity: 1; }
+    }
+    /* Brilho orbital sutil atras do conteudo */
     .elevator::after {
       content: '';
       position: absolute;
-      top: 0; bottom: 0; left: 0; right: 0;
-      box-shadow:
-        inset 3px 0 0 rgba(255,255,255,0.25),
-        inset -3px 0 0 rgba(255,255,255,0.25),
-        inset 6px 0 2px rgba(0,0,0,0.05),
-        inset -6px 0 2px rgba(0,0,0,0.05);
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 80%, rgba(34,211,238,0.07) 0%, transparent 35%),
+        radial-gradient(circle at 80% 20%, rgba(16,185,129,0.08) 0%, transparent 35%);
       pointer-events: none;
       z-index: 1;
-      border-radius: 12px;
+      border-radius: 20px;
     }
 
     .elevator-body {
@@ -272,15 +270,73 @@
       height: 48px; width: auto; display: block;
     }
 
-    /* Frase abaixo do logo */
+    /* Frase abaixo do logo — arte impactante com destaque visual */
     .brm-tagline {
       text-align: center;
-      font-size: 15px; font-weight: 400;
+      font-size: 14px; font-weight: 500;
       color: var(--text-dim);
-      line-height: 1.6;
-      margin-bottom: 8px;
+      line-height: 1.55;
+      margin-bottom: 12px;
     }
-    .brm-tagline strong { color: var(--text); font-weight: 600; }
+    .brm-tagline .line-1 {
+      display: block;
+      color: #6b7280;
+      margin-bottom: 8px;
+      letter-spacing: 0.005em;
+    }
+    /* Segunda linha com impacto: CRM grande + 'gestao de negocio' destacado */
+    .brm-tagline .line-2 {
+      display: block;
+      font-size: 17px;
+      color: var(--brand);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brm-tagline .crm-highlight {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      background: linear-gradient(135deg,
+        var(--brand) 0%,
+        var(--accent) 60%,
+        var(--accent-cyan) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+      display: inline-block;
+      padding: 0 2px;
+      position: relative;
+    }
+    /* Sublinhado animado que varre a palavra "gestao de negocio" */
+    .brm-tagline .biz-highlight {
+      position: relative;
+      font-weight: 800;
+      color: var(--brand);
+      padding: 0 3px;
+      white-space: nowrap;
+    }
+    .brm-tagline .biz-highlight::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: -1px;
+      height: 6px;
+      background: linear-gradient(90deg,
+        rgba(16,185,129,0) 0%,
+        rgba(16,185,129,0.35) 20%,
+        rgba(16,185,129,0.35) 80%,
+        rgba(16,185,129,0) 100%);
+      border-radius: 2px;
+      z-index: -1;
+      transform-origin: left;
+      animation: biz-underline 3s ease-out infinite;
+    }
+    @keyframes biz-underline {
+      0%   { transform: scaleX(0); opacity: 0; }
+      30%  { transform: scaleX(1); opacity: 1; }
+      85%  { transform: scaleX(1); opacity: 1; }
+      100% { transform: scaleX(1); opacity: 0; }
+    }
 
     /* ======================================================================
        VIEWS internos do elevador (hero / wizard / resultado)
@@ -525,7 +581,10 @@
             <img src="/brm-logo-full.svg" alt="BRM" />
           </div>
           <p class="brm-tagline">
-            A evolução de gestão de clientes e produto, <strong>gestão de negócio</strong>.
+            <span class="line-1">Mais que gestão de clientes e produto,</span>
+            <span class="line-2">
+              um <span class="crm-highlight">CRM</span> com <span class="biz-highlight">gestão de negócio</span>
+            </span>
           </p>
         </div>
 
