@@ -457,20 +457,25 @@
     .success-wrap h2 { font-size: 22px; color: var(--brand); margin-bottom: 8px; }
     .success-wrap p { color: var(--text-dim); font-size: 14px; }
 
-    /* Topbar minimo (aparece a partir do nivel 1) */
+    /* Topbar fixo — sempre visivel em qualquer tela/etapa */
     .topbar {
       position: fixed; top: 0; left: 0; right: 0;
-      padding: 14px 20px; z-index: 3;
-      display: none; justify-content: flex-end; align-items: center;
+      padding: 14px 20px; z-index: 5;
+      display: flex; justify-content: flex-end; align-items: center;
+      pointer-events: none;   /* so os filhos interceptam clique */
     }
-    .topbar.active { display: flex; }
     .topbar-login {
       color: #fff; text-decoration: none; font-size: 13px;
       padding: 8px 16px; border-radius: 999px;
-      background: rgba(0,0,0,0.3); backdrop-filter: blur(8px);
+      background: rgba(0,0,0,0.45); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.12);
       transition: all 0.2s;
+      pointer-events: auto;
     }
-    .topbar-login:hover { background: rgba(255,255,255,0.15); }
+    .topbar-login:hover {
+      background: rgba(16,185,129,0.25);
+      border-color: rgba(16,185,129,0.6);
+    }
 
     /* Vinheta sutil pra legibilidade do texto branco sobre o skyline */
     .vignette {
@@ -1059,7 +1064,6 @@
       fetchModules();
       setLevel(1);
       showView('wizard');
-      document.getElementById('topbar').classList.add('active');
       renderQuestion();
     }
 
@@ -1121,7 +1125,7 @@
 
     document.getElementById('btn-back').addEventListener('click', function () {
       if (state.step > 0) { state.step--; renderQuestion(); }
-      else { setLevel(0); showView('hero'); document.getElementById('topbar').classList.remove('active'); }
+      else { setLevel(0); showView('hero'); }
     });
     document.getElementById('btn-next').addEventListener('click', function () {
       if (state.step < JOURNEY.length - 1) { state.step++; renderQuestion(); }
