@@ -49,37 +49,43 @@
       );
     }
 
-    /* SKYLINE: a cena vive mais alta que a viewport (altura 2.2x). Quando
-       o nivel sobe, a cena DESCE — revelando o topo dos predios + horizonte.
-       Um loop continuo sutil (float 20s) da vida sem deslocar muito. */
+    /* SKYLINE: duas camadas com velocidades diferentes (parallax) subindo
+       infinitamente. Cada camada tem 2 strips empilhadas pra loop seamless.
+       Direcao = SEMPRE de baixo pra cima. Quando a strip de cima sai da
+       viewport, a de baixo ja ocupa o lugar — reinicio invisivel. */
     .skyline {
+      position: absolute; inset: 0;
+      overflow: hidden;
+    }
+    .skyline-layer {
       position: absolute;
-      left: 0; right: 0;
-      bottom: 0;
-      height: 220vh;              /* altura extra pra permitir descida */
-      transform: translateY(0);    /* nivel 0: vista do meio dos predios */
-      transition: transform 2s cubic-bezier(0.65, 0.02, 0.35, 1);
+      left: 0; right: 0; bottom: 0;
+      height: 200vh;  /* 2 copias empilhadas */
+      pointer-events: none;
     }
-    .skyline-inner {
-      width: 100%; height: 100%;
-      animation: float 12s ease-in-out infinite;
+    .skyline-layer.near {
+      animation: rise 32s linear infinite;
+      z-index: 2;
     }
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50%      { transform: translateY(-8px); }
+    .skyline-layer.far {
+      animation: rise 55s linear infinite;
+      z-index: 1;
+      opacity: 0.55;
+      filter: blur(0.6px);
+      transform: scale(0.85);
+      transform-origin: bottom center;
+    }
+    @keyframes rise {
+      from { transform: translateY(0); }
+      to   { transform: translateY(-100vh); }
     }
     .skyline-strip {
       position: absolute;
-      left: 0; right: 0; bottom: 0;
+      left: 0; right: 0;
       height: 100vh;
     }
-
-    /* Movimento por nivel — cena DESCE, revelando ceu em cima (ate chegar
-       no horizonte onde so os topos dos predios aparecem na base da tela) */
-    body[data-level="0"] .skyline { transform: translateY(0); }
-    body[data-level="1"] .skyline { transform: translateY(22vh); }
-    body[data-level="2"] .skyline { transform: translateY(45vh); }
-    body[data-level="3"] .skyline { transform: translateY(70vh); }
+    .skyline-strip.strip-1 { bottom: 0; }     /* visivel no inicio */
+    .skyline-strip.strip-2 { bottom: 100vh; } /* entra por baixo quando strip-1 sobe */
 
     /* Overlay de CLAREAMENTO: no terreo tudo escuro; no topo (nivel 3)
        o ceu de horizonte aparece claro e luminoso. */
@@ -473,8 +479,13 @@
 <body data-level="0">
   <div class="scene">
     <div class="skyline">
-      <div class="skyline-inner">
-        <div class="skyline-strip strip-1" id="strip-1"></div>
+      <div class="skyline-layer far">
+        <div class="skyline-strip strip-1" id="strip-far-1"></div>
+        <div class="skyline-strip strip-2" id="strip-far-2"></div>
+      </div>
+      <div class="skyline-layer near">
+        <div class="skyline-strip strip-1" id="strip-near-1"></div>
+        <div class="skyline-strip strip-2" id="strip-near-2"></div>
       </div>
     </div>
   </div>
@@ -1107,11 +1118,14 @@
              '</svg>';
     }
 
-    // Renderiza a skyline na strip-1
+    // Renderiza a skyline nas 4 strips (2 camadas x 2 strips cada)
+    // Mesmo SVG em todas — far fica blurred/menor via CSS, near fica nitido
     (function initSkyline() {
       var svg = buildBuildingsSVG();
-      var s1 = document.getElementById('strip-1');
-      if (s1) s1.innerHTML = svg;
+      ['strip-far-1', 'strip-far-2', 'strip-near-1', 'strip-near-2'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.innerHTML = svg;
+      });
     })();
 
     /* ================================================================
