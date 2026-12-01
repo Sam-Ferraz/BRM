@@ -49,30 +49,79 @@
       );
     }
 
-    /* SKYLINE LOOP: duas copias da arte dos predios empilhadas, com animacao
-       continua subindo pra criar loop infinito sem emenda. Quando a primeira
-       sai por cima a segunda assume por baixo. */
+    /* SKYLINE: a cena vive mais alta que a viewport (altura 2.2x). Quando
+       o nivel sobe, a cena DESCE — revelando o topo dos predios + horizonte.
+       Um loop continuo sutil (float 20s) da vida sem deslocar muito. */
     .skyline {
       position: absolute;
       left: 0; right: 0;
-      /* Loop vertical constante: a arte toda sobe perpetuamente */
       bottom: 0;
-      height: 200vh;              /* 2 copias empilhadas = 2x viewport */
-      transform: translateY(0);
-      animation: skyline-loop 90s linear infinite;
+      height: 220vh;              /* altura extra pra permitir descida */
+      transform: translateY(0);    /* nivel 0: vista do meio dos predios */
+      transition: transform 2s cubic-bezier(0.65, 0.02, 0.35, 1);
     }
-    @keyframes skyline-loop {
-      from { transform: translateY(0); }
-      to   { transform: translateY(-100vh); } /* desloca 1 copia inteira */
+    .skyline-inner {
+      width: 100%; height: 100%;
+      animation: float 12s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-8px); }
     }
     .skyline-strip {
       position: absolute;
-      left: 0; right: 0;
+      left: 0; right: 0; bottom: 0;
       height: 100vh;
-      display: flex; flex-direction: column; justify-content: flex-end;
     }
-    .skyline-strip.strip-1 { top: 0; }
-    .skyline-strip.strip-2 { top: 100vh; }  /* empilha abaixo pra loop seamless */
+
+    /* Movimento por nivel — cena DESCE, revelando ceu em cima (ate chegar
+       no horizonte onde so os topos dos predios aparecem na base da tela) */
+    body[data-level="0"] .skyline { transform: translateY(0); }
+    body[data-level="1"] .skyline { transform: translateY(22vh); }
+    body[data-level="2"] .skyline { transform: translateY(45vh); }
+    body[data-level="3"] .skyline { transform: translateY(70vh); }
+
+    /* Overlay de CLAREAMENTO: no terreo tudo escuro; no topo (nivel 3)
+       o ceu de horizonte aparece claro e luminoso. */
+    .clearance {
+      position: fixed; inset: 0; z-index: 1;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg,
+          rgba(255,210,150,0) 0%,
+          rgba(255,210,150,0) 60%,
+          rgba(6,30,36,0.55) 100%);
+      transition: background 2s ease, opacity 2s ease;
+    }
+    /* Terreo: overlay bem escuro */
+    body[data-level="0"] .clearance {
+      background: linear-gradient(180deg,
+        rgba(0,0,0,0.25) 0%,
+        rgba(6,30,36,0.5) 70%,
+        rgba(6,30,36,0.75) 100%);
+    }
+    /* Nivel 1: alivia */
+    body[data-level="1"] .clearance {
+      background: linear-gradient(180deg,
+        rgba(0,0,0,0.12) 0%,
+        rgba(6,30,36,0.3) 70%,
+        rgba(6,30,36,0.5) 100%);
+    }
+    /* Nivel 2: ceu comeca a aquecer */
+    body[data-level="2"] .clearance {
+      background: linear-gradient(180deg,
+        rgba(255,180,100,0.1) 0%,
+        rgba(126,200,217,0.05) 50%,
+        rgba(6,30,36,0.25) 100%);
+    }
+    /* Nivel 3: horizonte DOURADO, ceu luminoso, atmosfera amanhecer */
+    body[data-level="3"] .clearance {
+      background: linear-gradient(180deg,
+        rgba(255,235,205,0.35) 0%,
+        rgba(255,180,100,0.2) 30%,
+        rgba(126,200,217,0.08) 60%,
+        transparent 100%);
+    }
 
     /* Estrelas / pontos de luz no ceu alto — fixo, nao sobe junto com a skyline */
     .starfield {
@@ -118,18 +167,14 @@
     }
 
     /* ======================================================================
-       MAIN: ocupa toda a viewport. O elevador vive dentro, posicionado
-       dinamicamente via transform conforme o nivel.
+       MAIN + ELEVADOR: caixa SEMPRE no centro. Quem se move e a cena atras.
        ====================================================================== */
     main {
       position: relative; z-index: 2;
       min-height: 100vh;
-      display: flex; justify-content: center; align-items: flex-start;
+      display: flex; justify-content: center; align-items: center;
       padding: 24px;
     }
-
-    /* ELEVADOR: comeca na posicao BAIXA da tela e sobe conforme o cliente
-       avanca. Posicao controlada via translateY no body[data-level]. */
     .elevator {
       position: relative; z-index: 2;
       max-width: 480px; width: 100%;
@@ -141,16 +186,8 @@
         0 0 0 1px rgba(255,255,255,0.1),
         inset 0 1px 0 rgba(255,255,255,0.8);
       overflow: hidden;
-      transform: translateY(55vh);   /* terreo — bem embaixo */
-      transition: transform 1.6s cubic-bezier(0.65, 0.02, 0.35, 1), max-width 0.6s ease;
+      transition: max-width 0.6s ease;
     }
-
-    /* Posicionamento do elevador por nivel — SOBE pela pagina.
-       Valores em min() pra nao passar da viewport em telas pequenas. */
-    body[data-level="0"] .elevator { transform: translateY(min(45vh, 360px)); }
-    body[data-level="1"] .elevator { transform: translateY(min(28vh, 220px)); }
-    body[data-level="2"] .elevator { transform: translateY(min(10vh, 80px)); }
-    body[data-level="3"] .elevator { transform: translateY(0); }
     /* Molduras laterais do elevador (sensacao de porta metalica) */
     .elevator::before, .elevator::after {
       content: '';
@@ -436,12 +473,14 @@
 <body data-level="0">
   <div class="scene">
     <div class="skyline">
-      <div class="skyline-strip strip-1" id="strip-1"></div>
-      <div class="skyline-strip strip-2" id="strip-2"></div>
+      <div class="skyline-inner">
+        <div class="skyline-strip strip-1" id="strip-1"></div>
+      </div>
     </div>
   </div>
   <div class="starfield"></div>
   <div class="clouds"></div>
+  <div class="clearance"></div>
 
   <!-- MARKUP ANTIGO (substituido pelo JS) — mantido comentado para referencia
        dos tamanhos relativos.
@@ -899,101 +938,180 @@
       var topY  = baseY - b.h;                  // topo do predio
       var x1    = b.x;
       var x2    = b.x + b.w;
-      var px    = x2 + b.p;                     // extensao em perspectiva (face lateral inclinada)
-      var py    = topY - b.p * 0.55;            // topo da face lateral (inclinado p/ cima)
+      var px    = x2 + b.p;                     // extensao em perspectiva
+      var py    = topY - b.p * 0.55;
       var pyBase= baseY - b.p * 0.55;
 
-      // Face frontal (retangulo principal)
+      // --- Face frontal (fill concreto escuro) ---
       var front = '<rect x="' + x1 + '" y="' + topY + '" width="' + b.w + '" height="' + b.h +
-                  '" fill="rgba(6,30,36,0.55)" stroke="rgba(255,255,255,0.75)" stroke-width="1.3"/>';
+                  '" fill="rgba(6,30,36,0.78)" stroke="rgba(255,255,255,0.78)" stroke-width="1.4"/>';
 
-      // Face lateral (paralelogramo em perspectiva — tom mais escuro = sombra)
+      // --- Face lateral em perspectiva (sombra forte) ---
       var side = '<polygon points="' +
                  x2    + ',' + topY   + ' ' +
                  px    + ',' + py     + ' ' +
                  px    + ',' + pyBase + ' ' +
                  x2    + ',' + baseY  +
-                 '" fill="rgba(0,0,0,0.5)" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>';
+                 '" fill="rgba(0,0,0,0.65)" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>';
 
-      // Topo (inclinado em perspectiva — pequeno paralelogramo)
+      // Textura da face lateral — linhas verticais discretas simulando
+      // seccao de andares em perfil
+      var sideTexture = '';
+      var sideSlices = 18;
+      for (var sl = 1; sl < sideSlices; sl++) {
+        var sideY = topY + (b.h / sideSlices) * sl;
+        var sideYperspective = sideY - b.p * 0.55;
+        sideTexture += '<line x1="' + x2 + '" y1="' + sideY.toFixed(1) +
+                       '" x2="' + px + '" y2="' + sideYperspective.toFixed(1) +
+                       '" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>';
+      }
+
+      // --- Topo em perspectiva ---
       var top = '<polygon points="' +
                 x1 + ',' + topY + ' ' +
                 x2 + ',' + topY + ' ' +
                 px + ',' + py   + ' ' +
                 (x1 + b.p) + ',' + py +
-                '" fill="rgba(0,0,0,0.65)" stroke="rgba(255,255,255,0.55)" stroke-width="1"/>';
+                '" fill="rgba(0,0,0,0.75)" stroke="rgba(255,255,255,0.55)" stroke-width="1"/>';
 
-      // Janelas em grid simetrico
-      var marginSide = 8;          // margem interna lateral
-      var marginTop  = 12;         // margem interna topo
-      var gapX = 4;
-      var gapY = 4;
+      // --- Janelas em grid simetrico ---
+      var marginSide = 10;
+      var marginTop  = 14;
+      var gapX = 5;
+      var gapY = 5;
       var winW = (b.w - 2*marginSide - (b.cols - 1) * gapX) / b.cols;
       var winH = (b.h - 2*marginTop  - (b.rows - 1) * gapY) / b.rows;
+
+      // --- Linhas horizontais separando andares (desenhadas ATRAS das janelas,
+      //     aparecem no espaco entre janelas = sensacao de andares distintos)
+      var floors = '';
+      for (var fr = 1; fr < b.rows; fr++) {
+        var fy = topY + marginTop + fr * winH + (fr - 1) * gapY + gapY / 2;
+        floors += '<line x1="' + x1 + '" y1="' + fy.toFixed(1) +
+                  '" x2="' + x2 + '" y2="' + fy.toFixed(1) +
+                  '" stroke="rgba(255,255,255,0.13)" stroke-width="0.6"/>';
+      }
+
+      // --- Mini quadradinhos de textura nas colunas de PAREDE entre janelas.
+      //     Vertical stripes com pequenos dashes (simula azulejo/estrutura).
+      var wallTexture = '';
+      for (var wc = 0; wc < b.cols - 1; wc++) {
+        var wallX = x1 + marginSide + (wc + 1) * winW + wc * gapX + gapX / 2;
+        // sequencia de pequenos tracinhos verticais
+        for (var ty = topY + marginTop; ty < baseY - marginTop; ty += 6) {
+          wallTexture += '<rect x="' + (wallX - 0.6) + '" y="' + ty.toFixed(1) +
+                         '" width="1.2" height="3" fill="rgba(255,255,255,0.1)"/>';
+        }
+      }
+      // Faixas verticais das bordas (laterais) — colunas estruturais
+      wallTexture += '<rect x="' + x1 + '" y="' + topY + '" width="4" height="' + b.h +
+                     '" fill="rgba(255,255,255,0.06)"/>';
+      wallTexture += '<rect x="' + (x2 - 4) + '" y="' + topY + '" width="4" height="' + b.h +
+                     '" fill="rgba(255,255,255,0.06)"/>';
+
+      // --- Janelas (com esquadria interna 2x1) ---
       var windows = '';
       for (var r = 0; r < b.rows; r++) {
         for (var c = 0; c < b.cols; c++) {
           var wx = x1 + marginSide + c * (winW + gapX);
           var wy = topY + marginTop + r * (winH + gapY);
-          // Algumas janelas acesas (fill amarelo/ciano) — deterministico por posicao
           var lit = seededRand(bIdx * 100 + r * b.cols + c);
-          if (lit > 0.78) {
-            // amarelo quente
-            windows += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
-                       '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
-                       '" fill="rgba(254,215,170,0.88)" opacity="0.85"/>';
-          } else if (lit > 0.73) {
-            // ciano frio
-            windows += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
-                       '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
-                       '" fill="rgba(34,211,238,0.6)" opacity="0.7"/>';
+
+          // Caixa da janela — moldura exterior
+          var fillColor, fillOpacity, glow;
+          if (lit > 0.82) {
+            // ACESA amarelo quente
+            fillColor = 'rgba(254,215,170,0.92)'; fillOpacity = '0.9';
+            glow = '<rect x="' + (wx - 1).toFixed(1) + '" y="' + (wy - 1).toFixed(1) +
+                   '" width="' + (winW + 2).toFixed(1) + '" height="' + (winH + 2).toFixed(1) +
+                   '" fill="rgba(254,215,170,0.25)" filter="url(#glow)"/>';
+          } else if (lit > 0.75) {
+            // ACESA ciano frio
+            fillColor = 'rgba(34,211,238,0.75)'; fillOpacity = '0.8';
+            glow = '<rect x="' + (wx - 1).toFixed(1) + '" y="' + (wy - 1).toFixed(1) +
+                   '" width="' + (winW + 2).toFixed(1) + '" height="' + (winH + 2).toFixed(1) +
+                   '" fill="rgba(34,211,238,0.2)" filter="url(#glow)"/>';
           } else {
-            // apagada — so outline
-            windows += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
-                       '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
-                       '" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.5"/>';
+            // APAGADA — fill escuro + stroke claro
+            fillColor = 'rgba(14,45,55,0.6)'; fillOpacity = '0.85'; glow = '';
           }
+
+          windows += glow;
+          windows += '<rect x="' + wx.toFixed(1) + '" y="' + wy.toFixed(1) +
+                     '" width="' + winW.toFixed(1) + '" height="' + winH.toFixed(1) +
+                     '" fill="' + fillColor + '" stroke="rgba(255,255,255,0.55)" stroke-width="0.6"/>';
+          // Esquadria interna (divisao vertical no meio da janela)
+          var midWinX = wx + winW / 2;
+          windows += '<line x1="' + midWinX.toFixed(1) + '" y1="' + wy.toFixed(1) +
+                     '" x2="' + midWinX.toFixed(1) + '" y2="' + (wy + winH).toFixed(1) +
+                     '" stroke="rgba(255,255,255,0.35)" stroke-width="0.4"/>';
+          // Esquadria horizontal (meio) — linha fina dividindo a janela
+          var midWinY = wy + winH / 2;
+          windows += '<line x1="' + wx.toFixed(1) + '" y1="' + midWinY.toFixed(1) +
+                     '" x2="' + (wx + winW).toFixed(1) + '" y2="' + midWinY.toFixed(1) +
+                     '" stroke="rgba(255,255,255,0.25)" stroke-width="0.3"/>';
         }
       }
 
-      // Rooftop detalhes
+      // --- Rooftop detalhes ---
       var rooftop = '';
       var midX = (x1 + x2) / 2;
       if (b.roof === 'antenna') {
-        rooftop += '<line x1="' + midX + '" y1="' + topY + '" x2="' + midX + '" y2="' + (topY - 40) +
-                   '" stroke="rgba(255,255,255,0.7)" stroke-width="1.2"/>';
-        rooftop += '<circle cx="' + midX + '" cy="' + (topY - 42) + '" r="3" fill="rgba(239,68,68,0.9)"/>';
+        rooftop += '<line x1="' + midX + '" y1="' + topY + '" x2="' + midX + '" y2="' + (topY - 42) +
+                   '" stroke="rgba(255,255,255,0.75)" stroke-width="1.2"/>';
+        rooftop += '<circle cx="' + midX + '" cy="' + (topY - 44) + '" r="3" fill="rgba(239,68,68,0.95)">' +
+                   '<animate attributeName="opacity" values="1;0.3;1" dur="2s" repeatCount="indefinite"/>' +
+                   '</circle>';
+        // Base da antena — pequena plataforma
+        rooftop += '<rect x="' + (midX - 8) + '" y="' + (topY - 6) + '" width="16" height="6" ' +
+                   'fill="rgba(0,0,0,0.6)" stroke="rgba(255,255,255,0.5)" stroke-width="0.8"/>';
       } else if (b.roof === 'pyramid') {
-        rooftop += '<polygon points="' + x1 + ',' + topY + ' ' + midX + ',' + (topY - 35) + ' ' + x2 + ',' + topY +
-                   '" fill="rgba(0,0,0,0.6)" stroke="rgba(255,255,255,0.7)" stroke-width="1"/>';
+        rooftop += '<polygon points="' + x1 + ',' + topY + ' ' + midX + ',' + (topY - 38) + ' ' + x2 + ',' + topY +
+                   '" fill="rgba(0,0,0,0.7)" stroke="rgba(255,255,255,0.75)" stroke-width="1"/>';
+        // antena no cume da piramide
+        rooftop += '<line x1="' + midX + '" y1="' + (topY - 38) + '" x2="' + midX + '" y2="' + (topY - 55) +
+                   '" stroke="rgba(255,255,255,0.7)" stroke-width="0.8"/>';
       } else if (b.roof === 'stepped') {
-        var step1 = b.w * 0.6, step2 = b.w * 0.3;
+        var step1 = b.w * 0.65, step2 = b.w * 0.35;
         var sx1 = x1 + (b.w - step1) / 2;
         var sx2 = x1 + (b.w - step2) / 2;
-        rooftop += '<rect x="' + sx1 + '" y="' + (topY - 12) + '" width="' + step1 + '" height="12" ' +
-                   'fill="rgba(0,0,0,0.5)" stroke="rgba(255,255,255,0.6)" stroke-width="0.8"/>';
-        rooftop += '<rect x="' + sx2 + '" y="' + (topY - 22) + '" width="' + step2 + '" height="10" ' +
-                   'fill="rgba(0,0,0,0.55)" stroke="rgba(255,255,255,0.65)" stroke-width="0.8"/>';
+        rooftop += '<rect x="' + sx1 + '" y="' + (topY - 14) + '" width="' + step1 + '" height="14" ' +
+                   'fill="rgba(0,0,0,0.6)" stroke="rgba(255,255,255,0.6)" stroke-width="0.8"/>';
+        rooftop += '<rect x="' + sx2 + '" y="' + (topY - 26) + '" width="' + step2 + '" height="12" ' +
+                   'fill="rgba(0,0,0,0.65)" stroke="rgba(255,255,255,0.65)" stroke-width="0.8"/>';
+        // Mini antena no topo
+        rooftop += '<line x1="' + midX + '" y1="' + (topY - 26) + '" x2="' + midX + '" y2="' + (topY - 42) +
+                   '" stroke="rgba(255,255,255,0.65)" stroke-width="0.8"/>';
+      } else {
+        // flat — borda superior destacada
+        rooftop += '<rect x="' + x1 + '" y="' + topY + '" width="' + b.w + '" height="4" ' +
+                   'fill="rgba(0,0,0,0.5)" stroke="rgba(255,255,255,0.4)" stroke-width="0.6"/>';
       }
 
-      // Z-order: lateral primeiro (vai pra tras), topo, frontal, janelas, rooftop
-      return side + top + front + windows + rooftop;
+      // Z-order: lateral/textura atras, topo, frontal, floors, walls, janelas, rooftop
+      return side + sideTexture + top + front + floors + wallTexture + windows + rooftop;
     }
 
     function buildBuildingsSVG() {
       var parts = SKYLINE.map(buildBuildingSVG).join('');
+      // Filtro de glow pras janelas acesas vazarem luz sutil
+      var defs =
+        '<defs>' +
+          '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%">' +
+            '<feGaussianBlur stdDeviation="3" result="coloredBlur"/>' +
+            '<feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>' +
+          '</filter>' +
+        '</defs>';
       return '<svg viewBox="0 0 ' + CANVAS_W + ' ' + CANVAS_H + '" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">' +
-             parts +
+             defs + parts +
              '</svg>';
     }
 
-    // Renderiza em ambas as strips (strip-1 + strip-2) pra fazer loop seamless
+    // Renderiza a skyline na strip-1
     (function initSkyline() {
       var svg = buildBuildingsSVG();
       var s1 = document.getElementById('strip-1');
-      var s2 = document.getElementById('strip-2');
       if (s1) s1.innerHTML = svg;
-      if (s2) s2.innerHTML = svg;
     })();
 
     /* ================================================================
