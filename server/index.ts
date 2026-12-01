@@ -85,6 +85,9 @@ import { PasswordService } from './services/password-service.js'
 import { CouponRepository } from './repositories/coupon-repository.js'
 import { CouponService } from './services/coupon-service.js'
 import { createCouponRoutes } from './routes/coupon-routes.js'
+import { ModuleRepository } from './repositories/module-repository.js'
+import { ModuleService } from './services/module-service.js'
+import { createModuleRoutes, createPublicModuleRoutes } from './routes/module-routes.js'
 import { createWhatsAppWebhookRoutes } from './routes/whatsapp-webhook-routes.js'
 import { createCalendarRoutes } from './routes/calendar-routes.js'
 import { createGoogleCalendarRoutes } from './routes/google-calendar-routes.js'
@@ -346,6 +349,14 @@ app.use('/api/pipelines', createPipelineRoutes(pipelineService))
   const couponRepository = new CouponRepository()
   const couponService = new CouponService(couponRepository)
   app.use('/api/coupons', createCouponRoutes(couponService))
+}
+{
+  // Catalogo de modulos vendaveis. Admin edita, LP consome via endpoint
+  // publico separado (sem auth) pra renderizar o "monte seu plano".
+  const moduleRepository = new ModuleRepository()
+  const moduleService = new ModuleService(moduleRepository)
+  app.use('/api/modules', createModuleRoutes(moduleService))
+  app.use('/api/public/modules', createPublicModuleRoutes(moduleService))
 }
 // Webhook público do WhatsApp Cloud API (Meta chama esse endpoint).
 // Sem autenticação — segurança via validação X-Hub-Signature-256 com

@@ -26,6 +26,7 @@ import UsersPage from './pages/UsersPage'
 import LeadPipelinesPage from './pages/LeadPipelinesPage'
 import AdminAccountsPage from './pages/AdminAccountsPage'
 import AdminCouponsPage from './pages/AdminCouponsPage'
+import AdminModulesPage from './pages/AdminModulesPage'
 import SetupPasswordPage from './pages/SetupPasswordPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import HomePage from './pages/HomePage'
@@ -152,6 +153,11 @@ function App() {
               <Route path="/admin/coupons" element={
                 <ProtectedRoute>
                   <AdminCouponsPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/modules" element={
+                <ProtectedRoute>
+                  <AdminModulesPage />
                 </ProtectedRoute>
               } />
               {/* Rotas públicas (sem auth) — link mágico do email cai aqui */}

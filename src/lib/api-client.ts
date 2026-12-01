@@ -102,6 +102,24 @@ export interface Coupon {
 }
 export type CouponPayload = Omit<Coupon, 'id' | 'uses_count' | 'created_at' | 'updated_at'>
 
+// ---------------------------------------------------------------------------
+// Catalogo de modulos vendaveis — base da LP "monte seu plano"
+export interface Module {
+  id: number
+  slug: string
+  name: string
+  description: string | null
+  // Preco mensal em CENTAVOS (ex: 9900 = R$99,00)
+  price_cents: number
+  // is_base = pacote minimo obrigatorio (sempre selecionado na LP)
+  is_base: boolean
+  active: boolean
+  display_order: number
+  created_at?: string
+  updated_at?: string
+}
+export type ModulePayload = Omit<Module, 'id' | 'created_at' | 'updated_at'>
+
 // Multi-tenancy — Account (empresa/cliente do BRM)
 export interface AccountCustomConfigLike {
   theme?: {
@@ -1201,6 +1219,16 @@ export const api = {
     generateSiteApiKey: async (): Promise<{ data: { api_key: string; generated_at: string } }> => {
       return apiClient.post('/accounts/me/site-api-key', {})
     },
+  },
+
+  // Catalogo de modulos vendaveis — super-admin CRUD + LP consome via publicList()
+  modules: {
+    list: async (): Promise<{ data: Module[] }> => apiClient.get('/modules'),
+    create: async (input: ModulePayload): Promise<{ data: Module }> => apiClient.post('/modules', input),
+    update: async (id: number, input: Partial<ModulePayload>): Promise<{ data: Module }> => apiClient.patch(`/modules/${id}`, input),
+    delete: async (id: number): Promise<{ data: { success: boolean } }> => apiClient.delete(`/modules/${id}`),
+    // Publico (sem auth) — consumido pela LP pra renderizar "monte seu plano"
+    publicList: async (): Promise<{ data: Module[] }> => apiClient.get('/public/modules'),
   },
 
   // Cupons de desconto — super-admin CRUD + LP validate público

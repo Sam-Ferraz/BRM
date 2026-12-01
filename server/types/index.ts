@@ -587,6 +587,29 @@ export interface ApiResponse<T> {
   message?: string
 }
 
+// Catalogo de modulos vendaveis. Expostos publicamente pela LP via
+// GET /api/public/modules pra renderizar o "monte seu plano".
+export interface Module {
+  id: number
+  slug: string
+  name: string
+  description: string | null
+  price_cents: number
+  is_base: boolean
+  active: boolean
+  display_order: number
+  created_at?: string
+  updated_at?: string
+}
+
+export interface AccountModule {
+  id: number
+  account_id: number
+  module_id: number
+  enabled_at: string
+  disabled_at: string | null
+}
+
 export interface QueryFilters {
   search?: string
   status?: string
