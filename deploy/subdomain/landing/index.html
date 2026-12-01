@@ -62,16 +62,40 @@
       );
     }
 
-    /* Nuvens finas no ceu — so no topo (so veem depois de subir) */
+    /* Estrelas / pontos de luz no ceu alto */
+    .starfield {
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 30%;
+      background-image:
+        radial-gradient(1px 1px at 12% 20%, rgba(255,255,255,0.8), transparent),
+        radial-gradient(1px 1px at 28% 60%, rgba(255,255,255,0.6), transparent),
+        radial-gradient(1px 1px at 41% 10%, rgba(255,255,255,0.7), transparent),
+        radial-gradient(1.5px 1.5px at 55% 45%, rgba(255,255,255,0.9), transparent),
+        radial-gradient(1px 1px at 67% 25%, rgba(255,255,255,0.5), transparent),
+        radial-gradient(1px 1px at 72% 70%, rgba(255,255,255,0.8), transparent),
+        radial-gradient(1.5px 1.5px at 85% 15%, rgba(255,255,255,0.7), transparent),
+        radial-gradient(1px 1px at 92% 55%, rgba(255,255,255,0.6), transparent),
+        radial-gradient(1px 1px at 19% 80%, rgba(255,255,255,0.4), transparent),
+        radial-gradient(1px 1px at 48% 85%, rgba(255,255,255,0.5), transparent);
+      opacity: 0.65;
+      animation: twinkle 4s ease-in-out infinite;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.4; }
+      50%      { opacity: 0.75; }
+    }
+
+    /* Nuvens finas no ceu */
     .skyline::before {
       content: '';
       position: absolute;
-      top: 6%; left: 0; right: 0; height: 60px;
+      top: 8%; left: 0; right: 0; height: 80px;
       background:
-        radial-gradient(ellipse at 20% 50%, rgba(255,255,255,0.4) 0%, transparent 50%),
-        radial-gradient(ellipse at 60% 30%, rgba(255,255,255,0.3) 0%, transparent 50%),
-        radial-gradient(ellipse at 85% 60%, rgba(255,255,255,0.35) 0%, transparent 50%);
-      filter: blur(8px);
+        radial-gradient(ellipse at 15% 50%, rgba(126,200,217,0.25) 0%, transparent 50%),
+        radial-gradient(ellipse at 45% 30%, rgba(255,255,255,0.2) 0%, transparent 50%),
+        radial-gradient(ellipse at 72% 60%, rgba(126,200,217,0.2) 0%, transparent 50%),
+        radial-gradient(ellipse at 90% 40%, rgba(255,255,255,0.15) 0%, transparent 50%);
+      filter: blur(12px);
     }
 
     /* Mar com reflexo sutil — na faixa 72-82% do skyline */
@@ -80,13 +104,21 @@
       position: absolute;
       left: 0; right: 0;
       top: 72%;
-      height: 10%;
+      height: 12%;
       background:
         repeating-linear-gradient(90deg,
-          transparent 0px, transparent 20px,
-          rgba(255,255,255,0.03) 20px, rgba(255,255,255,0.03) 21px),
-        linear-gradient(180deg, rgba(126,200,217,0.1) 0%, transparent 100%);
-      opacity: 0.5;
+          transparent 0px, transparent 14px,
+          rgba(126,200,217,0.08) 14px, rgba(126,200,217,0.08) 15px),
+        repeating-linear-gradient(180deg,
+          transparent 0px, transparent 4px,
+          rgba(255,255,255,0.025) 4px, rgba(255,255,255,0.025) 5px),
+        linear-gradient(180deg, rgba(126,200,217,0.15) 0%, transparent 100%);
+      opacity: 0.6;
+      animation: waves 8s ease-in-out infinite;
+    }
+    @keyframes waves {
+      0%, 100% { background-position: 0 0, 0 0, 0 0; }
+      50%      { background-position: 20px 0, 0 2px, 0 0; }
     }
 
     /* Predios — SVG fica absolute dentro do skyline pra subir junto.
@@ -107,13 +139,62 @@
     /* Frente — predios maiores, mais detalhados */
     .buildings-near {
       bottom: 0;
-      opacity: 0.9;
+      opacity: 0.95;
     }
-    /* Fundo — predios menores, mais transparentes, atmosfera */
+    /* Meio — profundidade intermediaria */
+    .buildings-mid {
+      bottom: 10vh;
+      opacity: 0.7;
+      filter: blur(0.3px);
+    }
+    /* Fundo — predios menores e distantes, atmosfera */
     .buildings-far {
-      bottom: 12vh;
-      opacity: 0.55;
-      filter: blur(0.4px);
+      bottom: 18vh;
+      opacity: 0.4;
+      filter: blur(0.8px);
+    }
+
+    /* Janelas acesas — pontinhos amarelos/verdes espalhados nos predios.
+       Fica como camada extra em cima dos SVGs pra dar vida. */
+    .windows-glow {
+      position: absolute;
+      left: 0; right: 0; bottom: 0; height: 30vh;
+      pointer-events: none;
+      background-image:
+        /* varias janelinhas acesas em posicoes especificas */
+        radial-gradient(1.5px 2px at 5%  85%, rgba(254,215,170,0.9), transparent),
+        radial-gradient(1.5px 2px at 7%  90%, rgba(254,215,170,0.7), transparent),
+        radial-gradient(1.5px 2px at 11% 80%, rgba(34,211,238,0.8), transparent),
+        radial-gradient(1.5px 2px at 13% 88%, rgba(254,215,170,0.8), transparent),
+        radial-gradient(1.5px 2px at 16% 75%, rgba(254,215,170,0.9), transparent),
+        radial-gradient(1.5px 2px at 20% 92%, rgba(34,211,238,0.7), transparent),
+        radial-gradient(1.5px 2px at 24% 70%, rgba(254,215,170,0.85), transparent),
+        radial-gradient(1.5px 2px at 27% 83%, rgba(254,215,170,0.7), transparent),
+        radial-gradient(1.5px 2px at 31% 78%, rgba(34,211,238,0.9), transparent),
+        radial-gradient(1.5px 2px at 35% 92%, rgba(254,215,170,0.8), transparent),
+        radial-gradient(1.5px 2px at 39% 65%, rgba(254,215,170,0.9), transparent),
+        radial-gradient(1.5px 2px at 42% 72%, rgba(34,211,238,0.6), transparent),
+        radial-gradient(1.5px 2px at 46% 85%, rgba(254,215,170,0.85), transparent),
+        radial-gradient(1.5px 2px at 50% 60%, rgba(254,215,170,0.7), transparent),
+        radial-gradient(1.5px 2px at 53% 88%, rgba(254,215,170,0.9), transparent),
+        radial-gradient(1.5px 2px at 57% 73%, rgba(34,211,238,0.8), transparent),
+        radial-gradient(1.5px 2px at 61% 80%, rgba(254,215,170,0.8), transparent),
+        radial-gradient(1.5px 2px at 65% 68%, rgba(254,215,170,0.9), transparent),
+        radial-gradient(1.5px 2px at 68% 90%, rgba(34,211,238,0.7), transparent),
+        radial-gradient(1.5px 2px at 72% 76%, rgba(254,215,170,0.85), transparent),
+        radial-gradient(1.5px 2px at 76% 83%, rgba(254,215,170,0.75), transparent),
+        radial-gradient(1.5px 2px at 80% 70%, rgba(254,215,170,0.9), transparent),
+        radial-gradient(1.5px 2px at 83% 92%, rgba(34,211,238,0.8), transparent),
+        radial-gradient(1.5px 2px at 87% 78%, rgba(254,215,170,0.8), transparent),
+        radial-gradient(1.5px 2px at 90% 85%, rgba(254,215,170,0.85), transparent),
+        radial-gradient(1.5px 2px at 93% 72%, rgba(34,211,238,0.7), transparent),
+        radial-gradient(1.5px 2px at 96% 90%, rgba(254,215,170,0.9), transparent);
+      animation: windows-flicker 6s ease-in-out infinite;
+    }
+    @keyframes windows-flicker {
+      0%, 100% { opacity: 0.85; }
+      30%      { opacity: 0.6; }
+      60%      { opacity: 0.95; }
     }
 
     /* ======================================================================
@@ -151,27 +232,6 @@
     }
     .elevator::before { left: 0; }
     .elevator::after  { right: 0; }
-
-    /* Indicador de andar no topo do elevador */
-    .floor-indicator {
-      display: flex; justify-content: center; align-items: center; gap: 12px;
-      padding: 10px 0;
-      background: #0a1a1f;
-      color: #ffffff;
-      font-family: 'Inter', monospace; font-weight: 700; font-size: 13px;
-      letter-spacing: 0.1em;
-    }
-    .floor-indicator .lights {
-      display: flex; gap: 6px;
-    }
-    .floor-indicator .light {
-      width: 10px; height: 10px; border-radius: 50%;
-      background: rgba(255,255,255,0.15);
-      transition: all 0.3s;
-    }
-    .floor-indicator .light.active {
-      background: #10b981; box-shadow: 0 0 10px #10b981;
-    }
 
     .elevator-body { padding: 36px 28px; }
 
@@ -449,104 +509,347 @@
 <body data-level="0">
   <div class="scene">
     <div class="skyline">
-      <!-- Skyline de fundo (longe) -->
+      <!-- Estrelas no ceu alto -->
+      <div class="starfield"></div>
+
+      <!-- CAMADA 1: skyline muito ao fundo (horizonte, silhueta sutil) -->
       <div class="buildings buildings-far">
-        <svg viewBox="0 0 1200 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <g fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1">
-            <rect x="40"   y="90"  width="60"  height="130"/>
-            <rect x="120"  y="40"  width="80"  height="180"/>
-            <rect x="220"  y="110" width="50"  height="110"/>
-            <rect x="290"  y="20"  width="90"  height="200"/>
-            <rect x="400"  y="70"  width="70"  height="150"/>
-            <rect x="490"  y="100" width="55"  height="120"/>
-            <rect x="565"  y="30"  width="85"  height="190"/>
-            <rect x="670"  y="80"  width="65"  height="140"/>
-            <rect x="755"  y="50"  width="75"  height="170"/>
-            <rect x="850"  y="105" width="60"  height="115"/>
-            <rect x="930"  y="25"  width="90"  height="195"/>
-            <rect x="1040" y="90"  width="60"  height="130"/>
-            <rect x="1120" y="60"  width="60"  height="160"/>
+        <svg viewBox="0 0 1200 180" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <g fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="0.8">
+            <rect x="10"   y="80"  width="55" height="100"/>
+            <rect x="75"   y="50"  width="70" height="130"/>
+            <rect x="155"  y="100" width="45" height="80"/>
+            <rect x="210"  y="40"  width="80" height="140"/>
+            <polygon points="300,180 300,30 325,10 350,30 350,180"/>
+            <rect x="360"  y="70"  width="60" height="110"/>
+            <rect x="430"  y="90"  width="50" height="90"/>
+            <rect x="490"  y="55"  width="75" height="125"/>
+            <rect x="575"  y="105" width="45" height="75"/>
+            <rect x="630"  y="35"  width="85" height="145"/>
+            <polygon points="725,180 725,25 755,8 785,25 785,180"/>
+            <rect x="795"  y="75"  width="60" height="105"/>
+            <rect x="865"  y="110" width="50" height="70"/>
+            <rect x="925"  y="45"  width="80" height="135"/>
+            <rect x="1015" y="85"  width="55" height="95"/>
+            <rect x="1080" y="60"  width="70" height="120"/>
+            <rect x="1160" y="95"  width="45" height="85"/>
           </g>
         </svg>
       </div>
 
-      <!-- Skyline da frente (perto) -->
+      <!-- CAMADA 2: skyline intermediaria -->
+      <div class="buildings buildings-mid">
+        <svg viewBox="0 0 1200 250" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <g fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1">
+            <!-- torre esquerda -->
+            <rect x="15"  y="55"  width="85" height="195"/>
+            <g stroke-width="0.6">
+              <line x1="25" y1="75"  x2="40" y2="75"/><line x1="48" y1="75"  x2="63" y2="75"/><line x1="71" y1="75"  x2="90" y2="75"/>
+              <line x1="25" y1="95"  x2="40" y2="95"/><line x1="48" y1="95"  x2="63" y2="95"/><line x1="71" y1="95"  x2="90" y2="95"/>
+              <line x1="25" y1="115" x2="40" y2="115"/><line x1="48" y1="115" x2="63" y2="115"/><line x1="71" y1="115" x2="90" y2="115"/>
+              <line x1="25" y1="135" x2="40" y2="135"/><line x1="48" y1="135" x2="63" y2="135"/><line x1="71" y1="135" x2="90" y2="135"/>
+              <line x1="25" y1="155" x2="40" y2="155"/><line x1="48" y1="155" x2="63" y2="155"/><line x1="71" y1="155" x2="90" y2="155"/>
+              <line x1="25" y1="175" x2="40" y2="175"/><line x1="48" y1="175" x2="63" y2="175"/><line x1="71" y1="175" x2="90" y2="175"/>
+              <line x1="25" y1="195" x2="40" y2="195"/><line x1="48" y1="195" x2="63" y2="195"/><line x1="71" y1="195" x2="90" y2="195"/>
+              <line x1="25" y1="215" x2="40" y2="215"/><line x1="48" y1="215" x2="63" y2="215"/><line x1="71" y1="215" x2="90" y2="215"/>
+            </g>
+            <!-- antena -->
+            <line x1="57" y1="55" x2="57" y2="30" stroke-width="0.8"/>
+            <circle cx="57" cy="28" r="2"/>
+
+            <!-- torre central empenachada -->
+            <rect x="130" y="90"  width="65" height="160"/>
+            <g stroke-width="0.6">
+              <line x1="140" y1="110" x2="188" y2="110"/>
+              <line x1="140" y1="130" x2="188" y2="130"/>
+              <line x1="140" y1="150" x2="188" y2="150"/>
+              <line x1="140" y1="170" x2="188" y2="170"/>
+              <line x1="140" y1="190" x2="188" y2="190"/>
+            </g>
+
+            <!-- predio piramide -->
+            <polygon points="220,250 220,45 255,15 290,45 290,250"/>
+            <g stroke-width="0.6">
+              <line x1="225" y1="75"  x2="285" y2="75"/>
+              <line x1="225" y1="105" x2="285" y2="105"/>
+              <line x1="225" y1="135" x2="285" y2="135"/>
+              <line x1="225" y1="165" x2="285" y2="165"/>
+              <line x1="225" y1="195" x2="285" y2="195"/>
+            </g>
+
+            <!-- grupo central compacto -->
+            <rect x="320" y="120" width="55" height="130"/>
+            <rect x="385" y="95"  width="60" height="155"/>
+            <g stroke-width="0.6">
+              <line x1="395" y1="115" x2="440" y2="115"/>
+              <line x1="395" y1="135" x2="440" y2="135"/>
+              <line x1="395" y1="155" x2="440" y2="155"/>
+              <line x1="395" y1="175" x2="440" y2="175"/>
+              <line x1="395" y1="195" x2="440" y2="195"/>
+            </g>
+
+            <!-- torre empresarial grande -->
+            <rect x="460" y="50" width="100" height="200"/>
+            <g stroke-width="0.6">
+              <line x1="475" y1="75"  x2="495" y2="75"/><line x1="505" y1="75"  x2="525" y2="75"/><line x1="535" y1="75"  x2="555" y2="75"/>
+              <line x1="475" y1="95"  x2="495" y2="95"/><line x1="505" y1="95"  x2="525" y2="95"/><line x1="535" y1="95"  x2="555" y2="95"/>
+              <line x1="475" y1="115" x2="495" y2="115"/><line x1="505" y1="115" x2="525" y2="115"/><line x1="535" y1="115" x2="555" y2="115"/>
+              <line x1="475" y1="135" x2="495" y2="135"/><line x1="505" y1="135" x2="525" y2="135"/><line x1="535" y1="135" x2="555" y2="135"/>
+              <line x1="475" y1="155" x2="495" y2="155"/><line x1="505" y1="155" x2="525" y2="155"/><line x1="535" y1="155" x2="555" y2="155"/>
+              <line x1="475" y1="175" x2="495" y2="175"/><line x1="505" y1="175" x2="525" y2="175"/><line x1="535" y1="175" x2="555" y2="175"/>
+              <line x1="475" y1="195" x2="495" y2="195"/><line x1="505" y1="195" x2="525" y2="195"/><line x1="535" y1="195" x2="555" y2="195"/>
+              <line x1="475" y1="215" x2="495" y2="215"/><line x1="505" y1="215" x2="525" y2="215"/><line x1="535" y1="215" x2="555" y2="215"/>
+            </g>
+            <line x1="510" y1="50" x2="510" y2="25" stroke-width="0.8"/>
+
+            <rect x="580" y="100" width="55" height="150"/>
+            <rect x="640" y="75"  width="70" height="175"/>
+
+            <!-- torre direita -->
+            <rect x="730" y="40" width="95" height="210"/>
+            <g stroke-width="0.6">
+              <line x1="745" y1="70"  x2="760" y2="70"/><line x1="770" y1="70"  x2="785" y2="70"/><line x1="795" y1="70"  x2="815" y2="70"/>
+              <line x1="745" y1="95"  x2="760" y2="95"/><line x1="770" y1="95"  x2="785" y2="95"/><line x1="795" y1="95"  x2="815" y2="95"/>
+              <line x1="745" y1="120" x2="760" y2="120"/><line x1="770" y1="120" x2="785" y2="120"/><line x1="795" y1="120" x2="815" y2="120"/>
+              <line x1="745" y1="145" x2="760" y2="145"/><line x1="770" y1="145" x2="785" y2="145"/><line x1="795" y1="145" x2="815" y2="145"/>
+              <line x1="745" y1="170" x2="760" y2="170"/><line x1="770" y1="170" x2="785" y2="170"/><line x1="795" y1="170" x2="815" y2="170"/>
+              <line x1="745" y1="195" x2="760" y2="195"/><line x1="770" y1="195" x2="785" y2="195"/><line x1="795" y1="195" x2="815" y2="195"/>
+              <line x1="745" y1="220" x2="760" y2="220"/><line x1="770" y1="220" x2="785" y2="220"/><line x1="795" y1="220" x2="815" y2="220"/>
+            </g>
+
+            <rect x="850" y="110" width="50" height="140"/>
+            <rect x="915" y="80"  width="75" height="170"/>
+
+            <!-- torre direita final piramide -->
+            <polygon points="1010,250 1010,55 1040,25 1070,55 1070,250"/>
+            <g stroke-width="0.6">
+              <line x1="1015" y1="90"  x2="1065" y2="90"/>
+              <line x1="1015" y1="115" x2="1065" y2="115"/>
+              <line x1="1015" y1="140" x2="1065" y2="140"/>
+              <line x1="1015" y1="165" x2="1065" y2="165"/>
+              <line x1="1015" y1="190" x2="1065" y2="190"/>
+              <line x1="1015" y1="215" x2="1065" y2="215"/>
+            </g>
+
+            <rect x="1090" y="130" width="50" height="120"/>
+            <rect x="1155" y="90"  width="50" height="160"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- CAMADA 3: skyline da frente (nitido, grandes torres com muitas janelas) -->
       <div class="buildings buildings-near">
-        <svg viewBox="0 0 1200 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <g fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.3">
-            <!-- predios altos esquerda -->
-            <rect x="20"  y="60"  width="110" height="260"/>
-            <line x1="40"  y1="80"  x2="110" y2="80"/>
-            <line x1="40"  y1="110" x2="110" y2="110"/>
-            <line x1="40"  y1="140" x2="110" y2="140"/>
-            <line x1="40"  y1="170" x2="110" y2="170"/>
-            <line x1="40"  y1="200" x2="110" y2="200"/>
-            <line x1="40"  y1="230" x2="110" y2="230"/>
-            <line x1="40"  y1="260" x2="110" y2="260"/>
-            <line x1="40"  y1="290" x2="110" y2="290"/>
+        <svg viewBox="0 0 1200 340" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <g fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.3">
+            <!-- =========== TORRE 1 — grande esquerda com muitas janelas =========== -->
+            <rect x="20" y="70" width="120" height="270"/>
+            <!-- grid de janelas (4 colunas x 10 fileiras) -->
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.65)">
+              <!-- fileira 1 -->
+              <rect x="32"  y="88"  width="20" height="14"/>
+              <rect x="58"  y="88"  width="20" height="14"/>
+              <rect x="84"  y="88"  width="20" height="14"/>
+              <rect x="110" y="88"  width="20" height="14"/>
+              <!-- fileira 2 -->
+              <rect x="32"  y="112" width="20" height="14"/>
+              <rect x="58"  y="112" width="20" height="14"/>
+              <rect x="84"  y="112" width="20" height="14"/>
+              <rect x="110" y="112" width="20" height="14"/>
+              <!-- fileira 3 -->
+              <rect x="32"  y="136" width="20" height="14"/>
+              <rect x="58"  y="136" width="20" height="14"/>
+              <rect x="84"  y="136" width="20" height="14"/>
+              <rect x="110" y="136" width="20" height="14"/>
+              <!-- fileira 4 -->
+              <rect x="32"  y="160" width="20" height="14"/>
+              <rect x="58"  y="160" width="20" height="14"/>
+              <rect x="84"  y="160" width="20" height="14"/>
+              <rect x="110" y="160" width="20" height="14"/>
+              <!-- fileira 5 -->
+              <rect x="32"  y="184" width="20" height="14"/>
+              <rect x="58"  y="184" width="20" height="14"/>
+              <rect x="84"  y="184" width="20" height="14"/>
+              <rect x="110" y="184" width="20" height="14"/>
+              <!-- fileira 6 -->
+              <rect x="32"  y="208" width="20" height="14"/>
+              <rect x="58"  y="208" width="20" height="14"/>
+              <rect x="84"  y="208" width="20" height="14"/>
+              <rect x="110" y="208" width="20" height="14"/>
+              <!-- fileira 7 -->
+              <rect x="32"  y="232" width="20" height="14"/>
+              <rect x="58"  y="232" width="20" height="14"/>
+              <rect x="84"  y="232" width="20" height="14"/>
+              <rect x="110" y="232" width="20" height="14"/>
+              <!-- fileira 8 -->
+              <rect x="32"  y="256" width="20" height="14"/>
+              <rect x="58"  y="256" width="20" height="14"/>
+              <rect x="84"  y="256" width="20" height="14"/>
+              <rect x="110" y="256" width="20" height="14"/>
+              <!-- fileira 9 -->
+              <rect x="32"  y="280" width="20" height="14"/>
+              <rect x="58"  y="280" width="20" height="14"/>
+              <rect x="84"  y="280" width="20" height="14"/>
+              <rect x="110" y="280" width="20" height="14"/>
+              <!-- fileira 10 -->
+              <rect x="32"  y="304" width="20" height="14"/>
+              <rect x="58"  y="304" width="20" height="14"/>
+              <rect x="84"  y="304" width="20" height="14"/>
+              <rect x="110" y="304" width="20" height="14"/>
+            </g>
+            <!-- antena no topo -->
+            <line x1="80" y1="70" x2="80" y2="35" stroke-width="1.2"/>
+            <circle cx="80" cy="32" r="3" fill="rgba(255,255,255,0.35)"/>
 
-            <rect x="150" y="30"  width="90"  height="290"/>
-            <line x1="165" y1="60"  x2="225" y2="60"/>
-            <line x1="165" y1="90"  x2="225" y2="90"/>
-            <line x1="165" y1="120" x2="225" y2="120"/>
-            <line x1="165" y1="150" x2="225" y2="150"/>
-            <line x1="165" y1="180" x2="225" y2="180"/>
-            <line x1="165" y1="210" x2="225" y2="210"/>
+            <!-- =========== TORRE 2 — muito alta, central-esquerda =========== -->
+            <rect x="160" y="30" width="100" height="310"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.6)">
+              <rect x="172" y="50"  width="18" height="12"/><rect x="196" y="50"  width="18" height="12"/><rect x="220" y="50"  width="18" height="12"/><rect x="244" y="50"  width="12" height="12"/>
+              <rect x="172" y="72"  width="18" height="12"/><rect x="196" y="72"  width="18" height="12"/><rect x="220" y="72"  width="18" height="12"/><rect x="244" y="72"  width="12" height="12"/>
+              <rect x="172" y="94"  width="18" height="12"/><rect x="196" y="94"  width="18" height="12"/><rect x="220" y="94"  width="18" height="12"/><rect x="244" y="94"  width="12" height="12"/>
+              <rect x="172" y="116" width="18" height="12"/><rect x="196" y="116" width="18" height="12"/><rect x="220" y="116" width="18" height="12"/><rect x="244" y="116" width="12" height="12"/>
+              <rect x="172" y="138" width="18" height="12"/><rect x="196" y="138" width="18" height="12"/><rect x="220" y="138" width="18" height="12"/><rect x="244" y="138" width="12" height="12"/>
+              <rect x="172" y="160" width="18" height="12"/><rect x="196" y="160" width="18" height="12"/><rect x="220" y="160" width="18" height="12"/><rect x="244" y="160" width="12" height="12"/>
+              <rect x="172" y="182" width="18" height="12"/><rect x="196" y="182" width="18" height="12"/><rect x="220" y="182" width="18" height="12"/><rect x="244" y="182" width="12" height="12"/>
+              <rect x="172" y="204" width="18" height="12"/><rect x="196" y="204" width="18" height="12"/><rect x="220" y="204" width="18" height="12"/><rect x="244" y="204" width="12" height="12"/>
+              <rect x="172" y="226" width="18" height="12"/><rect x="196" y="226" width="18" height="12"/><rect x="220" y="226" width="18" height="12"/><rect x="244" y="226" width="12" height="12"/>
+              <rect x="172" y="248" width="18" height="12"/><rect x="196" y="248" width="18" height="12"/><rect x="220" y="248" width="18" height="12"/><rect x="244" y="248" width="12" height="12"/>
+              <rect x="172" y="270" width="18" height="12"/><rect x="196" y="270" width="18" height="12"/><rect x="220" y="270" width="18" height="12"/><rect x="244" y="270" width="12" height="12"/>
+              <rect x="172" y="292" width="18" height="12"/><rect x="196" y="292" width="18" height="12"/><rect x="220" y="292" width="18" height="12"/><rect x="244" y="292" width="12" height="12"/>
+              <rect x="172" y="314" width="18" height="12"/><rect x="196" y="314" width="18" height="12"/><rect x="220" y="314" width="18" height="12"/><rect x="244" y="314" width="12" height="12"/>
+            </g>
+            <line x1="210" y1="30" x2="210" y2="5" stroke-width="1"/>
 
-            <!-- predio medio -->
-            <rect x="265" y="110" width="80"  height="210"/>
-            <line x1="285" y1="130" x2="325" y2="130"/>
-            <line x1="285" y1="160" x2="325" y2="160"/>
-            <line x1="285" y1="190" x2="325" y2="190"/>
+            <!-- =========== TORRE 3 — media, com topo chanfrado =========== -->
+            <polygon points="280,340 280,120 300,105 320,105 340,120 340,340"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.6)">
+              <rect x="289" y="130" width="18" height="12"/><rect x="313" y="130" width="18" height="12"/>
+              <rect x="289" y="152" width="18" height="12"/><rect x="313" y="152" width="18" height="12"/>
+              <rect x="289" y="174" width="18" height="12"/><rect x="313" y="174" width="18" height="12"/>
+              <rect x="289" y="196" width="18" height="12"/><rect x="313" y="196" width="18" height="12"/>
+              <rect x="289" y="218" width="18" height="12"/><rect x="313" y="218" width="18" height="12"/>
+              <rect x="289" y="240" width="18" height="12"/><rect x="313" y="240" width="18" height="12"/>
+              <rect x="289" y="262" width="18" height="12"/><rect x="313" y="262" width="18" height="12"/>
+              <rect x="289" y="284" width="18" height="12"/><rect x="313" y="284" width="18" height="12"/>
+              <rect x="289" y="306" width="18" height="12"/><rect x="313" y="306" width="18" height="12"/>
+            </g>
 
-            <!-- torre central alta -->
-            <polygon points="380,320 380,40 410,10 440,40 440,320"/>
-            <line x1="385" y1="80"  x2="435" y2="80"/>
-            <line x1="385" y1="110" x2="435" y2="110"/>
-            <line x1="385" y1="140" x2="435" y2="140"/>
-            <line x1="385" y1="170" x2="435" y2="170"/>
-            <line x1="385" y1="200" x2="435" y2="200"/>
+            <!-- =========== TORRE 4 — super alta, piramide central =========== -->
+            <polygon points="360,340 360,55 395,15 430,55 430,340"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.65)">
+              <rect x="370" y="80"  width="16" height="12"/><rect x="394" y="80"  width="16" height="12"/><rect x="408" y="80"  width="16" height="12"/>
+              <rect x="370" y="100" width="16" height="12"/><rect x="394" y="100" width="16" height="12"/><rect x="408" y="100" width="16" height="12"/>
+              <rect x="370" y="120" width="16" height="12"/><rect x="394" y="120" width="16" height="12"/><rect x="408" y="120" width="16" height="12"/>
+              <rect x="370" y="140" width="16" height="12"/><rect x="394" y="140" width="16" height="12"/><rect x="408" y="140" width="16" height="12"/>
+              <rect x="370" y="160" width="16" height="12"/><rect x="394" y="160" width="16" height="12"/><rect x="408" y="160" width="16" height="12"/>
+              <rect x="370" y="180" width="16" height="12"/><rect x="394" y="180" width="16" height="12"/><rect x="408" y="180" width="16" height="12"/>
+              <rect x="370" y="200" width="16" height="12"/><rect x="394" y="200" width="16" height="12"/><rect x="408" y="200" width="16" height="12"/>
+              <rect x="370" y="220" width="16" height="12"/><rect x="394" y="220" width="16" height="12"/><rect x="408" y="220" width="16" height="12"/>
+              <rect x="370" y="240" width="16" height="12"/><rect x="394" y="240" width="16" height="12"/><rect x="408" y="240" width="16" height="12"/>
+              <rect x="370" y="260" width="16" height="12"/><rect x="394" y="260" width="16" height="12"/><rect x="408" y="260" width="16" height="12"/>
+              <rect x="370" y="280" width="16" height="12"/><rect x="394" y="280" width="16" height="12"/><rect x="408" y="280" width="16" height="12"/>
+              <rect x="370" y="300" width="16" height="12"/><rect x="394" y="300" width="16" height="12"/><rect x="408" y="300" width="16" height="12"/>
+            </g>
+            <line x1="395" y1="15" x2="395" y2="0" stroke-width="1.2"/>
 
-            <!-- predios compactos centro -->
-            <rect x="470" y="140" width="70"  height="180"/>
-            <rect x="550" y="100" width="85"  height="220"/>
-            <line x1="565" y1="130" x2="620" y2="130"/>
-            <line x1="565" y1="160" x2="620" y2="160"/>
-            <line x1="565" y1="190" x2="620" y2="190"/>
-            <line x1="565" y1="220" x2="620" y2="220"/>
+            <!-- =========== TORRE 5 e 6 =========== -->
+            <rect x="460" y="150" width="60"  height="190"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.6)">
+              <rect x="470" y="165" width="15" height="10"/><rect x="495" y="165" width="15" height="10"/>
+              <rect x="470" y="183" width="15" height="10"/><rect x="495" y="183" width="15" height="10"/>
+              <rect x="470" y="201" width="15" height="10"/><rect x="495" y="201" width="15" height="10"/>
+              <rect x="470" y="219" width="15" height="10"/><rect x="495" y="219" width="15" height="10"/>
+              <rect x="470" y="237" width="15" height="10"/><rect x="495" y="237" width="15" height="10"/>
+              <rect x="470" y="255" width="15" height="10"/><rect x="495" y="255" width="15" height="10"/>
+              <rect x="470" y="273" width="15" height="10"/><rect x="495" y="273" width="15" height="10"/>
+              <rect x="470" y="291" width="15" height="10"/><rect x="495" y="291" width="15" height="10"/>
+              <rect x="470" y="309" width="15" height="10"/><rect x="495" y="309" width="15" height="10"/>
+            </g>
 
-            <!-- torre direita alta -->
-            <rect x="660" y="50"  width="100" height="270"/>
-            <line x1="680" y1="80"  x2="745" y2="80"/>
-            <line x1="680" y1="110" x2="745" y2="110"/>
-            <line x1="680" y1="140" x2="745" y2="140"/>
-            <line x1="680" y1="170" x2="745" y2="170"/>
-            <line x1="680" y1="200" x2="745" y2="200"/>
-            <line x1="680" y1="230" x2="745" y2="230"/>
-            <line x1="680" y1="260" x2="745" y2="260"/>
+            <rect x="540" y="110" width="75" height="230"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.6)">
+              <rect x="551" y="128" width="16" height="12"/><rect x="575" y="128" width="16" height="12"/><rect x="599" y="128" width="12" height="12"/>
+              <rect x="551" y="150" width="16" height="12"/><rect x="575" y="150" width="16" height="12"/><rect x="599" y="150" width="12" height="12"/>
+              <rect x="551" y="172" width="16" height="12"/><rect x="575" y="172" width="16" height="12"/><rect x="599" y="172" width="12" height="12"/>
+              <rect x="551" y="194" width="16" height="12"/><rect x="575" y="194" width="16" height="12"/><rect x="599" y="194" width="12" height="12"/>
+              <rect x="551" y="216" width="16" height="12"/><rect x="575" y="216" width="16" height="12"/><rect x="599" y="216" width="12" height="12"/>
+              <rect x="551" y="238" width="16" height="12"/><rect x="575" y="238" width="16" height="12"/><rect x="599" y="238" width="12" height="12"/>
+              <rect x="551" y="260" width="16" height="12"/><rect x="575" y="260" width="16" height="12"/><rect x="599" y="260" width="12" height="12"/>
+              <rect x="551" y="282" width="16" height="12"/><rect x="575" y="282" width="16" height="12"/><rect x="599" y="282" width="12" height="12"/>
+              <rect x="551" y="304" width="16" height="12"/><rect x="575" y="304" width="16" height="12"/><rect x="599" y="304" width="12" height="12"/>
+            </g>
 
-            <!-- predios menores -->
-            <rect x="780" y="130" width="65"  height="190"/>
-            <rect x="860" y="90"  width="90"  height="230"/>
-            <line x1="880" y1="120" x2="935" y2="120"/>
-            <line x1="880" y1="150" x2="935" y2="150"/>
-            <line x1="880" y1="180" x2="935" y2="180"/>
+            <!-- =========== TORRE 7 — torre direita alta =========== -->
+            <rect x="640" y="60" width="110" height="280"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.65)">
+              <rect x="652" y="80"  width="18" height="13"/><rect x="676" y="80"  width="18" height="13"/><rect x="700" y="80"  width="18" height="13"/><rect x="724" y="80"  width="18" height="13"/>
+              <rect x="652" y="103" width="18" height="13"/><rect x="676" y="103" width="18" height="13"/><rect x="700" y="103" width="18" height="13"/><rect x="724" y="103" width="18" height="13"/>
+              <rect x="652" y="126" width="18" height="13"/><rect x="676" y="126" width="18" height="13"/><rect x="700" y="126" width="18" height="13"/><rect x="724" y="126" width="18" height="13"/>
+              <rect x="652" y="149" width="18" height="13"/><rect x="676" y="149" width="18" height="13"/><rect x="700" y="149" width="18" height="13"/><rect x="724" y="149" width="18" height="13"/>
+              <rect x="652" y="172" width="18" height="13"/><rect x="676" y="172" width="18" height="13"/><rect x="700" y="172" width="18" height="13"/><rect x="724" y="172" width="18" height="13"/>
+              <rect x="652" y="195" width="18" height="13"/><rect x="676" y="195" width="18" height="13"/><rect x="700" y="195" width="18" height="13"/><rect x="724" y="195" width="18" height="13"/>
+              <rect x="652" y="218" width="18" height="13"/><rect x="676" y="218" width="18" height="13"/><rect x="700" y="218" width="18" height="13"/><rect x="724" y="218" width="18" height="13"/>
+              <rect x="652" y="241" width="18" height="13"/><rect x="676" y="241" width="18" height="13"/><rect x="700" y="241" width="18" height="13"/><rect x="724" y="241" width="18" height="13"/>
+              <rect x="652" y="264" width="18" height="13"/><rect x="676" y="264" width="18" height="13"/><rect x="700" y="264" width="18" height="13"/><rect x="724" y="264" width="18" height="13"/>
+              <rect x="652" y="287" width="18" height="13"/><rect x="676" y="287" width="18" height="13"/><rect x="700" y="287" width="18" height="13"/><rect x="724" y="287" width="18" height="13"/>
+              <rect x="652" y="310" width="18" height="13"/><rect x="676" y="310" width="18" height="13"/><rect x="700" y="310" width="18" height="13"/><rect x="724" y="310" width="18" height="13"/>
+            </g>
+            <line x1="695" y1="60" x2="695" y2="30" stroke-width="1.2"/>
+            <circle cx="695" cy="28" r="2.5" fill="rgba(255,255,255,0.4)"/>
 
-            <rect x="970" y="160" width="55"  height="160"/>
+            <!-- =========== TORRES 8-9 =========== -->
+            <rect x="770" y="140" width="65" height="200"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.6)">
+              <rect x="781" y="157" width="17" height="11"/><rect x="806" y="157" width="17" height="11"/>
+              <rect x="781" y="177" width="17" height="11"/><rect x="806" y="177" width="17" height="11"/>
+              <rect x="781" y="197" width="17" height="11"/><rect x="806" y="197" width="17" height="11"/>
+              <rect x="781" y="217" width="17" height="11"/><rect x="806" y="217" width="17" height="11"/>
+              <rect x="781" y="237" width="17" height="11"/><rect x="806" y="237" width="17" height="11"/>
+              <rect x="781" y="257" width="17" height="11"/><rect x="806" y="257" width="17" height="11"/>
+              <rect x="781" y="277" width="17" height="11"/><rect x="806" y="277" width="17" height="11"/>
+              <rect x="781" y="297" width="17" height="11"/><rect x="806" y="297" width="17" height="11"/>
+              <rect x="781" y="317" width="17" height="11"/><rect x="806" y="317" width="17" height="11"/>
+            </g>
 
-            <!-- torre direita final -->
-            <rect x="1045" y="70" width="110" height="250"/>
-            <line x1="1065" y1="100" x2="1140" y2="100"/>
-            <line x1="1065" y1="130" x2="1140" y2="130"/>
-            <line x1="1065" y1="160" x2="1140" y2="160"/>
-            <line x1="1065" y1="190" x2="1140" y2="190"/>
-            <line x1="1065" y1="220" x2="1140" y2="220"/>
-            <line x1="1065" y1="250" x2="1140" y2="250"/>
+            <rect x="855" y="95" width="95" height="245"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.6)">
+              <rect x="868" y="113" width="18" height="12"/><rect x="892" y="113" width="18" height="12"/><rect x="916" y="113" width="18" height="12"/>
+              <rect x="868" y="135" width="18" height="12"/><rect x="892" y="135" width="18" height="12"/><rect x="916" y="135" width="18" height="12"/>
+              <rect x="868" y="157" width="18" height="12"/><rect x="892" y="157" width="18" height="12"/><rect x="916" y="157" width="18" height="12"/>
+              <rect x="868" y="179" width="18" height="12"/><rect x="892" y="179" width="18" height="12"/><rect x="916" y="179" width="18" height="12"/>
+              <rect x="868" y="201" width="18" height="12"/><rect x="892" y="201" width="18" height="12"/><rect x="916" y="201" width="18" height="12"/>
+              <rect x="868" y="223" width="18" height="12"/><rect x="892" y="223" width="18" height="12"/><rect x="916" y="223" width="18" height="12"/>
+              <rect x="868" y="245" width="18" height="12"/><rect x="892" y="245" width="18" height="12"/><rect x="916" y="245" width="18" height="12"/>
+              <rect x="868" y="267" width="18" height="12"/><rect x="892" y="267" width="18" height="12"/><rect x="916" y="267" width="18" height="12"/>
+              <rect x="868" y="289" width="18" height="12"/><rect x="892" y="289" width="18" height="12"/><rect x="916" y="289" width="18" height="12"/>
+              <rect x="868" y="311" width="18" height="12"/><rect x="892" y="311" width="18" height="12"/><rect x="916" y="311" width="18" height="12"/>
+            </g>
 
-            <rect x="1170" y="140" width="40"  height="180"/>
+            <rect x="970" y="170" width="55" height="170"/>
+
+            <!-- =========== TORRE 10 — direita final, muito alta =========== -->
+            <rect x="1045" y="75" width="115" height="265"/>
+            <g stroke-width="0.8" stroke="rgba(255,255,255,0.65)">
+              <rect x="1058" y="95"  width="18" height="13"/><rect x="1082" y="95"  width="18" height="13"/><rect x="1106" y="95"  width="18" height="13"/><rect x="1130" y="95"  width="18" height="13"/>
+              <rect x="1058" y="118" width="18" height="13"/><rect x="1082" y="118" width="18" height="13"/><rect x="1106" y="118" width="18" height="13"/><rect x="1130" y="118" width="18" height="13"/>
+              <rect x="1058" y="141" width="18" height="13"/><rect x="1082" y="141" width="18" height="13"/><rect x="1106" y="141" width="18" height="13"/><rect x="1130" y="141" width="18" height="13"/>
+              <rect x="1058" y="164" width="18" height="13"/><rect x="1082" y="164" width="18" height="13"/><rect x="1106" y="164" width="18" height="13"/><rect x="1130" y="164" width="18" height="13"/>
+              <rect x="1058" y="187" width="18" height="13"/><rect x="1082" y="187" width="18" height="13"/><rect x="1106" y="187" width="18" height="13"/><rect x="1130" y="187" width="18" height="13"/>
+              <rect x="1058" y="210" width="18" height="13"/><rect x="1082" y="210" width="18" height="13"/><rect x="1106" y="210" width="18" height="13"/><rect x="1130" y="210" width="18" height="13"/>
+              <rect x="1058" y="233" width="18" height="13"/><rect x="1082" y="233" width="18" height="13"/><rect x="1106" y="233" width="18" height="13"/><rect x="1130" y="233" width="18" height="13"/>
+              <rect x="1058" y="256" width="18" height="13"/><rect x="1082" y="256" width="18" height="13"/><rect x="1106" y="256" width="18" height="13"/><rect x="1130" y="256" width="18" height="13"/>
+              <rect x="1058" y="279" width="18" height="13"/><rect x="1082" y="279" width="18" height="13"/><rect x="1106" y="279" width="18" height="13"/><rect x="1130" y="279" width="18" height="13"/>
+              <rect x="1058" y="302" width="18" height="13"/><rect x="1082" y="302" width="18" height="13"/><rect x="1106" y="302" width="18" height="13"/><rect x="1130" y="302" width="18" height="13"/>
+            </g>
+            <line x1="1102" y1="75" x2="1102" y2="45" stroke-width="1.2"/>
+            <circle cx="1102" cy="42" r="3" fill="rgba(255,255,255,0.4)"/>
+
+            <rect x="1175" y="155" width="40" height="185"/>
           </g>
         </svg>
       </div>
+
+      <!-- Camada de janelas acesas (brilhos amarelos espalhados) -->
+      <div class="windows-glow"></div>
     </div>
   </div>
   <div class="vignette"></div>
@@ -557,16 +860,6 @@
 
   <main>
     <div class="elevator" id="elevator">
-      <div class="floor-indicator">
-        <span>NÍVEL</span>
-        <span class="lights">
-          <span class="light" data-light="1"></span>
-          <span class="light" data-light="2"></span>
-          <span class="light" data-light="3"></span>
-        </span>
-        <span id="floor-label">TÉRREO</span>
-      </div>
-
       <div class="elevator-body">
         <!-- ================= VIEW HERO ================= -->
         <div class="view active" id="view-hero">
@@ -703,7 +996,6 @@
         ],
       },
     ];
-    var FLOOR_LABEL = ['TÉRREO', 'OPERAÇÃO', 'PRODUTIVIDADE', 'CRESCIMENTO'];
 
     /* ================================================================
        Estado
@@ -740,12 +1032,6 @@
 
     function setLevel(n) {
       document.body.setAttribute('data-level', String(n));
-      // lights acendem cumulativo
-      for (var i = 1; i <= 3; i++) {
-        var el = document.querySelector('.light[data-light="' + i + '"]');
-        if (el) el.classList.toggle('active', i <= n);
-      }
-      document.getElementById('floor-label').textContent = FLOOR_LABEL[n];
     }
 
     function showView(name) {
