@@ -82,9 +82,11 @@ cp -av /etc/nginx/sites-enabled   "$BACKUP_DIR/sites-enabled"
 ok "Backup OK"
 
 # -------------------- Landing dir --------------------
-log "[3/8] Criando $LANDING_DIR com placeholder..."
+log "[3/8] Criando $LANDING_DIR com conteudo da landing..."
 mkdir -p "$LANDING_DIR"
-cp -v "$SCRIPT_DIR/landing/index.html" "$LANDING_DIR/index.html"
+# Copia TODOS os arquivos (index.html, planos.html, imagens futuras).
+# Pra atualizar sem reinstalar, use sync-landing.sh.
+cp -rv "$SCRIPT_DIR/landing/." "$LANDING_DIR/"
 chown -R www-data:www-data "$LANDING_DIR"
 ok "Landing instalada"
 

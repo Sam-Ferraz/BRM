@@ -88,6 +88,7 @@ import { createCouponRoutes } from './routes/coupon-routes.js'
 import { ModuleRepository } from './repositories/module-repository.js'
 import { ModuleService } from './services/module-service.js'
 import { createModuleRoutes, createPublicModuleRoutes } from './routes/module-routes.js'
+import { createCheckoutRoutes } from './routes/checkout-routes.js'
 import { createWhatsAppWebhookRoutes } from './routes/whatsapp-webhook-routes.js'
 import { createCalendarRoutes } from './routes/calendar-routes.js'
 import { createGoogleCalendarRoutes } from './routes/google-calendar-routes.js'
@@ -114,9 +115,23 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }))
 
+// CORS: aceita o app (CLIENT_URL) e a landing (LANDING_URL) alem do localhost
+// de dev. Landing precisa chamar /api/public/modules e /api/checkout/* pra
+// renderizar planos e iniciar a compra.
+const corsAllowList = [
+  process.env.CLIENT_URL || 'http://localhost:5173',
+  process.env.LANDING_URL || 'https://brm.tec.br',
+  'http://localhost:5173',
+  'http://localhost:4173',
+]
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
-  credentials: true
+  origin: (origin, cb) => {
+    // Sem origin (curl, mesma origem) sempre libera
+    if (!origin) return cb(null, true)
+    if (corsAllowList.includes(origin)) return cb(null, true)
+    return cb(new Error(`Origem nao permitida: ${origin}`))
+  },
+  credentials: true,
 }))
 // `verify` salva o raw body em req.rawBody — necessário pro webhook do
 // WhatsApp Cloud API validar a assinatura X-Hub-Signature-256 (HMAC com
@@ -357,6 +372,16 @@ app.use('/api/pipelines', createPipelineRoutes(pipelineService))
   const moduleService = new ModuleService(moduleRepository)
   app.use('/api/modules', createModuleRoutes(moduleService))
   app.use('/api/public/modules', createPublicModuleRoutes(moduleService))
+
+  // Checkout — publico. Fase 2: POST /intent manda email interno.
+  // Fase 3 (futura): sobe pra criar preference Mercado Pago.
+  const couponRepoForCheckout = new CouponRepository()
+  const couponServiceForCheckout = new CouponService(couponRepoForCheckout)
+  const emailServiceForCheckout = new EmailService()
+  app.use(
+    '/api/checkout',
+    createCheckoutRoutes(moduleService, couponServiceForCheckout, emailServiceForCheckout)
+  )
 }
 // Webhook público do WhatsApp Cloud API (Meta chama esse endpoint).
 // Sem autenticação — segurança via validação X-Hub-Signature-256 com

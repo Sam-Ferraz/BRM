@@ -187,6 +187,53 @@ export class EmailService {
 </body>
 </html>`
   }
+
+  /**
+   * Notificacao interna pra Sam quando algum visitante da LP clica em
+   * "Finalizar" no monte-seu-plano. Enquanto o checkout Mercado Pago nao
+   * esta plugado, serve pra Sam criar a conta manualmente no /admin/accounts
+   * e cobrar por fora.
+   *
+   * Destinatario: process.env.NOTIFY_SALES_EMAIL (fallback: EMAIL_FROM).
+   */
+  async sendCheckoutIntentNotification(params: {
+    company_name: string
+    admin_name: string
+    admin_email: string
+    admin_phone?: string | null
+    module_slugs: string[]
+    module_names: string[]
+    total_cents: number
+    coupon_code?: string | null
+  }): Promise<void> {
+    const to = process.env.NOTIFY_SALES_EMAIL || this.from
+    const totalBRL = `R$ ${(params.total_cents / 100).toFixed(2).replace('.', ',')}`
+    const modulesHtml = params.module_names.length
+      ? `<ul>${params.module_names.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`
+      : '<p><em>Nenhum modulo marcado</em></p>'
+
+    const html = this.baseTemplate({
+      title: 'Nova intencao de compra',
+      preheader: `${params.admin_name} (${params.company_name}) quer contratar o BRM — ${totalBRL}/mes`,
+      body: `
+        <h2 style="margin:0 0 16px;font-size:20px;">Nova intenção de compra</h2>
+        <p><strong>Empresa:</strong> ${escapeHtml(params.company_name)}</p>
+        <p><strong>Responsável:</strong> ${escapeHtml(params.admin_name)}</p>
+        <p><strong>Email:</strong> <a href="mailto:${encodeURIComponent(params.admin_email)}">${escapeHtml(params.admin_email)}</a></p>
+        ${params.admin_phone ? `<p><strong>Telefone:</strong> ${escapeHtml(params.admin_phone)}</p>` : ''}
+        ${params.coupon_code ? `<p><strong>Cupom:</strong> ${escapeHtml(params.coupon_code)}</p>` : ''}
+        <h3 style="margin:24px 0 8px;font-size:16px;">Módulos escolhidos</h3>
+        ${modulesHtml}
+        <p style="margin-top:16px;"><strong>Mensalidade estimada:</strong> ${totalBRL}</p>
+        <hr style="margin:24px 0;border:none;border-top:1px solid #e5e7eb;">
+        <p style="color:#6b7280;font-size:13px;">
+          Crie a conta manualmente em <a href="${this.appUrl}/admin/accounts">${this.appUrl}/admin/accounts</a>
+          e repasse os módulos selecionados. Quando Mercado Pago estiver plugado, isso vira automático.
+        </p>
+      `,
+    })
+    await this.send(to, `[BRM] Nova intenção de compra — ${params.company_name}`, html)
+  }
 }
 
 // Escape HTML pra impedir injection nos templates (nome do user, etc)
