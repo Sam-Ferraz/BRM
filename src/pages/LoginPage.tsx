@@ -121,7 +121,7 @@ export default function LoginPage() {
       <div className="absolute top-4 right-4">
         <LanguageSelector />
       </div>
-      <Card className="w-full max-w-md shadow-2xl">
+      <Card className="w-full max-w-md shadow-lg">
         {/* Header com BRM CENTRALIZADO verticalmente entre topo do card e Email.
             min-h + flex garante alinhamento vertical exato — padding só não
             resolveria porque o texto tem baseline diferente de altura. */}
