@@ -172,26 +172,112 @@
     .elevator {
       position: relative; z-index: 2;
       max-width: 480px; width: 100%;
-      background: #ffffff;
       color: var(--text);
-      border-radius: 20px;
+      border-radius: 16px;
       box-shadow:
-        0 30px 80px rgba(0,0,0,0.5),
-        0 0 0 1px rgba(255,255,255,0.1),
-        inset 0 1px 0 rgba(255,255,255,0.8);
+        0 30px 80px rgba(0,0,0,0.6),
+        0 0 0 1px rgba(255,255,255,0.18),
+        inset 0 2px 0 rgba(255,255,255,0.8),
+        inset 0 -2px 0 rgba(0,0,0,0.08);
       overflow: hidden;
       transition: max-width 0.6s ease;
+      /* Fundo METALICO escovado — tipo aco inox do interior do elevador */
+      background:
+        /* textura escovada vertical sutil */
+        repeating-linear-gradient(90deg,
+          rgba(255,255,255,0) 0,
+          rgba(255,255,255,0) 1.5px,
+          rgba(0,0,0,0.025) 1.5px,
+          rgba(0,0,0,0.025) 2.5px),
+        /* gradiente prateado */
+        linear-gradient(180deg,
+          #f3f4f6 0%,
+          #e5e7eb 35%,
+          #d1d5db 60%,
+          #e5e7eb 100%);
     }
-    /* Molduras laterais do elevador (sensacao de porta metalica) */
-    .elevator::before, .elevator::after {
+    /* Linha vertical CENTRAL — simula o encontro das duas portas do elevador */
+    .elevator::before {
       content: '';
-      position: absolute; top: 0; bottom: 0; width: 6px;
-      background: linear-gradient(180deg, #d1d5db, #9ca3af);
+      position: absolute;
+      top: 0; bottom: 0; left: 50%;
+      width: 1px;
+      background: linear-gradient(180deg,
+        rgba(0,0,0,0.25) 0%,
+        rgba(0,0,0,0.12) 50%,
+        rgba(0,0,0,0.25) 100%);
+      transform: translateX(-0.5px);
+      z-index: 1;
+      pointer-events: none;
     }
-    .elevator::before { left: 0; }
-    .elevator::after  { right: 0; }
+    /* Molduras laterais metalicas das 'portas' */
+    .elevator::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0; left: 0; right: 0;
+      box-shadow:
+        inset 4px 0 0 rgba(255,255,255,0.4),
+        inset -4px 0 0 rgba(255,255,255,0.4),
+        inset 7px 0 0 rgba(0,0,0,0.08),
+        inset -7px 0 0 rgba(0,0,0,0.08);
+      pointer-events: none;
+      z-index: 1;
+    }
 
-    .elevator-body { padding: 36px 28px; }
+    /* Display LED do indicador de andar — no topo central */
+    .elevator-display {
+      position: absolute;
+      top: 10px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 4;
+      width: 72px; height: 26px;
+      background: linear-gradient(180deg, #0a0f14 0%, #0f1a22 100%);
+      border-radius: 6px;
+      border: 1.5px solid #4b5563;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      box-shadow:
+        inset 0 1px 2px rgba(255,255,255,0.1),
+        0 2px 4px rgba(0,0,0,0.25);
+    }
+    .elevator-display .arrow-up {
+      width: 0; height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-bottom: 10px solid #10b981;
+      filter: drop-shadow(0 0 4px rgba(16,185,129,0.8));
+      animation: led-blink 2s ease-in-out infinite;
+    }
+    .elevator-display .floor-num {
+      color: #10b981;
+      font-family: 'Inter', monospace;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: 1px;
+      text-shadow: 0 0 6px rgba(16,185,129,0.6);
+    }
+    @keyframes led-blink {
+      0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px rgba(16,185,129,0.8)); }
+      50%      { opacity: 0.5; filter: drop-shadow(0 0 2px rgba(16,185,129,0.4)); }
+    }
+
+    /* Rebites metalicos nos 4 cantos */
+    .elevator-rivet {
+      position: absolute;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #f9fafb, #6b7280);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.3), inset 0 -1px 0 rgba(0,0,0,0.2);
+      z-index: 3;
+    }
+    .elevator-rivet.tl { top: 8px; left: 10px; }
+    .elevator-rivet.tr { top: 8px; right: 10px; }
+    .elevator-rivet.bl { bottom: 8px; left: 10px; }
+    .elevator-rivet.br { bottom: 8px; right: 10px; }
+
+    .elevator-body {
+      padding: 52px 28px 36px;    /* top maior pra dar espaco ao display LED */
+      position: relative; z-index: 2;
+    }
 
     /* Botao "Quero evolução" com seta ↑ — estilo de botao de elevador */
     .btn-evolve {
@@ -470,6 +556,16 @@
 
   <main>
     <div class="elevator" id="elevator">
+      <!-- Elementos visuais que fazem a caixa parecer um elevador real -->
+      <span class="elevator-rivet tl"></span>
+      <span class="elevator-rivet tr"></span>
+      <span class="elevator-rivet bl"></span>
+      <span class="elevator-rivet br"></span>
+      <div class="elevator-display" aria-hidden="true">
+        <span class="arrow-up"></span>
+        <span class="floor-num" id="floor-display">T</span>
+      </div>
+
       <div class="elevator-body">
         <!-- ================= VIEW HERO ================= -->
         <div class="view active" id="view-hero">
@@ -1034,6 +1130,9 @@
 
     function setLevel(n) {
       document.body.setAttribute('data-level', String(n));
+      // Atualiza display LED do andar: T (terreo) / 1 / 2 / 3
+      var display = document.getElementById('floor-display');
+      if (display) display.textContent = n === 0 ? 'T' : String(n);
     }
 
     function showView(name) {
