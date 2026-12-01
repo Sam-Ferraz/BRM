@@ -57,9 +57,14 @@
       position: absolute; inset: 0;
       overflow: hidden;
     }
+    /* Camada posicionada com TOP:0 e height 200vh — ocupa 1 viewport
+       visivel + 1 viewport abaixo (escondida pelo overflow:hidden da scene).
+       Strip-1 visivel no inicio, strip-2 esperando abaixo da viewport.
+       Animation translateY(0 -> -100vh) sobe as duas pra cima — strip-1
+       sai por cima, strip-2 toma o lugar. Loop seamless subindo. */
     .skyline-layer {
       position: absolute;
-      left: 0; right: 0; bottom: 0;
+      left: 0; right: 0; top: 0;
       height: 200vh;  /* 2 copias empilhadas */
       pointer-events: none;
     }
@@ -72,6 +77,8 @@
       z-index: 1;
       opacity: 0.55;
       filter: blur(0.6px);
+    }
+    .skyline-layer.far .skyline-strip {
       transform: scale(0.85);
       transform-origin: bottom center;
     }
@@ -84,8 +91,8 @@
       left: 0; right: 0;
       height: 100vh;
     }
-    .skyline-strip.strip-1 { bottom: 0; }     /* visivel no inicio */
-    .skyline-strip.strip-2 { bottom: 100vh; } /* entra por baixo quando strip-1 sobe */
+    .skyline-strip.strip-1 { top: 0; }      /* visivel no inicio (ocupa viewport) */
+    .skyline-strip.strip-2 { top: 100vh; }  /* ABAIXO da viewport, esperando */
 
     /* Overlay de CLAREAMENTO: no terreo tudo escuro; no topo (nivel 3)
        o ceu de horizonte aparece claro e luminoso. */
