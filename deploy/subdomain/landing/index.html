@@ -57,23 +57,25 @@
       position: absolute; inset: 0;
       overflow: hidden;
     }
-    /* Camada posicionada com TOP:0 e height 200vh — ocupa 1 viewport
-       visivel + 1 viewport abaixo (escondida pelo overflow:hidden da scene).
-       Strip-1 visivel no inicio, strip-2 esperando abaixo da viewport.
-       Animation translateY(0 -> -100vh) sobe as duas pra cima — strip-1
-       sai por cima, strip-2 toma o lugar. Loop seamless subindo. */
+    /* METAFORA DO ELEVADOR: observador (voce) sobe. Os predios DESCEM
+       visualmente na tela — como quando voce esta num elevador real
+       olhando pela janela, o chao parece descer enquanto voce sobe.
+       Strip-1 visivel no inicio (predios ocupam a tela). Strip-2 esperando
+       ACIMA da viewport. Animation translateY(0 -> 100vh) DESCE ambas —
+       strip-1 sai por baixo, strip-2 toma o lugar dela. Loop seamless
+       simulando subida infinita do elevador. */
     .skyline-layer {
       position: absolute;
       left: 0; right: 0; top: 0;
-      height: 200vh;  /* 2 copias empilhadas */
+      height: 200vh;
       pointer-events: none;
     }
     .skyline-layer.near {
-      animation: rise 32s linear infinite;
+      animation: elevator-ascend 42s linear infinite;
       z-index: 2;
     }
     .skyline-layer.far {
-      animation: rise 55s linear infinite;
+      animation: elevator-ascend 70s linear infinite;  /* mais lenta = parallax */
       z-index: 1;
       opacity: 0.55;
       filter: blur(0.6px);
@@ -82,17 +84,17 @@
       transform: scale(0.85);
       transform-origin: bottom center;
     }
-    @keyframes rise {
+    @keyframes elevator-ascend {
       from { transform: translateY(0); }
-      to   { transform: translateY(-100vh); }
+      to   { transform: translateY(100vh); }   /* DESCE — voce sobe */
     }
     .skyline-strip {
       position: absolute;
       left: 0; right: 0;
       height: 100vh;
     }
-    .skyline-strip.strip-1 { top: 0; }      /* visivel no inicio (ocupa viewport) */
-    .skyline-strip.strip-2 { top: 100vh; }  /* ABAIXO da viewport, esperando */
+    .skyline-strip.strip-1 { top: 0; }        /* visivel no inicio */
+    .skyline-strip.strip-2 { top: -100vh; }   /* ACIMA da viewport, esperando */
 
     /* Overlay de CLAREAMENTO: no terreo tudo escuro; no topo (nivel 3)
        o ceu de horizonte aparece claro e luminoso. */
