@@ -632,3 +632,44 @@ export interface QueryFilters {
   // funil ativo.
   pipelineId?: number
 }
+
+// ---------------------------------------------------------------------------
+// Modulo IA de Pre-Atendimento (Fase 1)
+// ---------------------------------------------------------------------------
+
+export interface HandoffRule {
+  // Gatilho que faz a IA marcar a conversa pra handoff humano.
+  trigger: 'cliente_pede_visita' | 'cliente_pede_humano' | 'mensagens_count_gt' | 'intencao_compra_alta'
+  value?: number | string
+  action: 'handoff' | 'tag' | 'notify'
+}
+
+export type DayBusinessHours = [string, string] | null
+
+export interface BusinessHoursConfig {
+  mon?: DayBusinessHours
+  tue?: DayBusinessHours
+  wed?: DayBusinessHours
+  thu?: DayBusinessHours
+  fri?: DayBusinessHours
+  sat?: DayBusinessHours
+  sun?: DayBusinessHours
+}
+
+export interface AiAgentConfig {
+  id: number
+  account_id: number
+  enabled: boolean
+  // user_id do usuario virtual que possui o chip WA do agente. NULL antes de o
+  // chip ser conectado.
+  agent_user_id: number | null
+  agent_name: string
+  system_prompt: string
+  business_context: string | null
+  handoff_rules: HandoffRule[]
+  business_hours: BusinessHoursConfig | null
+  model: string
+  temperature: number
+  created_at?: string
+  updated_at?: string
+}

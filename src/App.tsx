@@ -21,6 +21,7 @@ import AgendaPage from './pages/AgendaPage'
 import ConfigPage from './pages/ConfigPage'
 import AppearanceSettingsPage from './pages/settings/AppearanceSettingsPage'
 import GoogleCalendarSettingsPage from './pages/settings/GoogleCalendarSettingsPage'
+import AiAgentSettingsPage from './pages/settings/AiAgentSettingsPage'
 import IntegrationsSettingsPage from './pages/settings/IntegrationsSettingsPage'
 import UsersPage from './pages/UsersPage'
 import LeadPipelinesPage from './pages/LeadPipelinesPage'
@@ -123,6 +124,11 @@ function App() {
               <Route path="/settings/google-calendar" element={
                 <ProtectedRoute>
                   <GoogleCalendarSettingsPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/settings/ai-agent" element={
+                <ProtectedRoute>
+                  <AiAgentSettingsPage />
                 </ProtectedRoute>
               } />
               <Route path="/settings/integrations" element={

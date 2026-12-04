@@ -120,6 +120,39 @@ export interface Module {
 }
 export type ModulePayload = Omit<Module, 'id' | 'created_at' | 'updated_at'>
 
+// IA de Pre-Atendimento — config do agente por account.
+export interface HandoffRule {
+  trigger: 'cliente_pede_visita' | 'cliente_pede_humano' | 'mensagens_count_gt' | 'intencao_compra_alta'
+  value?: number | string
+  action: 'handoff' | 'tag' | 'notify'
+}
+export type DayBusinessHours = [string, string] | null
+export interface BusinessHoursConfig {
+  mon?: DayBusinessHours
+  tue?: DayBusinessHours
+  wed?: DayBusinessHours
+  thu?: DayBusinessHours
+  fri?: DayBusinessHours
+  sat?: DayBusinessHours
+  sun?: DayBusinessHours
+}
+export interface AiAgentConfig {
+  id: number
+  account_id: number
+  enabled: boolean
+  agent_user_id: number | null
+  agent_name: string
+  system_prompt: string
+  business_context: string | null
+  handoff_rules: HandoffRule[]
+  business_hours: BusinessHoursConfig | null
+  model: string
+  temperature: number
+  created_at?: string
+  updated_at?: string
+}
+export type AiAgentConfigPatch = Partial<Omit<AiAgentConfig, 'id' | 'account_id' | 'agent_user_id' | 'created_at' | 'updated_at'>>
+
 // Multi-tenancy — Account (empresa/cliente do BRM)
 export interface AccountCustomConfigLike {
   theme?: {
@@ -1263,6 +1296,18 @@ export const api = {
     delete: async (id: number): Promise<{ data: { success: boolean } }> => {
       return apiClient.delete(`/lead-pipelines/${id}`)
     },
+  },
+
+  // IA de Pre-Atendimento — config do agente por account.
+  aiAgentConfig: {
+    get: async (): Promise<{ data: AiAgentConfig | null }> =>
+      apiClient.get('/ai-agent-config'),
+    bootstrap: async (): Promise<{ data: AiAgentConfig }> =>
+      apiClient.post('/ai-agent-config/bootstrap', {}),
+    update: async (patch: AiAgentConfigPatch): Promise<{ data: AiAgentConfig }> =>
+      apiClient.patch('/ai-agent-config', patch),
+    toggle: async (enabled: boolean): Promise<{ data: { enabled: boolean } }> =>
+      apiClient.post('/ai-agent-config/toggle', { enabled }),
   },
 
   // Google Calendar — integração unidirecional Google → BRM (read-only)

@@ -1,8 +1,12 @@
 import { ModuleRepository } from '../repositories/module-repository.js'
 import type { Module } from '../types/index.js'
+import type { AiAgentConfigService } from './ai-agent-config-service.js'
 
 export class ModuleService {
-  constructor(private repo: ModuleRepository) {}
+  constructor(
+    private repo: ModuleRepository,
+    private aiAgentConfigService?: AiAgentConfigService,
+  ) {}
 
   // --- Catalogo ---
 
@@ -62,6 +66,19 @@ export class ModuleService {
     const picked = all.filter((m) => wanted.has(m.slug))
     for (const m of picked) {
       await this.repo.enableForAccount(accountId, m.id)
+
+      // Hook de bootstrap por slug: alguns modulos precisam de setup de
+      // recursos quando ativados. Mantemos aqui pra concentrar a decisao
+      // num unico lugar em vez de espalhar listeners.
+      if (m.slug === 'ai_pre_atendimento' && this.aiAgentConfigService) {
+        try {
+          await this.aiAgentConfigService.bootstrapForAccount(accountId)
+        } catch (err) {
+          // Nao falha a ativacao do modulo se o bootstrap der erro — o cliente
+          // pode rodar o setup manualmente pela tela de config depois.
+          console.warn('[module-service] bootstrap ai_pre_atendimento falhou:', err)
+        }
+      }
     }
     return this.repo.listByAccount(accountId)
   }

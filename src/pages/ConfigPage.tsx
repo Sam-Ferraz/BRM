@@ -12,6 +12,7 @@ import {
   Building2,
   Tag,
   Link2,
+  Bot,
 } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -62,6 +63,15 @@ export default function ConfigPage() {
       iconBg: 'bg-blue-100 dark:bg-blue-950/40',
       iconColor: 'text-blue-700 dark:text-blue-300',
       visible: true,
+    },
+    {
+      key: 'ai-agent',
+      label: 'IA Pré-Atendimento',
+      icon: Bot,
+      to: '/settings/ai-agent',
+      iconBg: 'bg-purple-100 dark:bg-purple-950/40',
+      iconColor: 'text-purple-700 dark:text-purple-300',
+      visible: isAdmin,
     },
     {
       key: 'users',

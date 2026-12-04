@@ -88,6 +88,9 @@ import { createCouponRoutes } from './routes/coupon-routes.js'
 import { ModuleRepository } from './repositories/module-repository.js'
 import { ModuleService } from './services/module-service.js'
 import { createModuleRoutes, createPublicModuleRoutes } from './routes/module-routes.js'
+import { AiAgentConfigRepository } from './repositories/ai-agent-config-repository.js'
+import { AiAgentConfigService } from './services/ai-agent-config-service.js'
+import { createAiAgentConfigRoutes } from './routes/ai-agent-config-routes.js'
 import { createCheckoutRoutes } from './routes/checkout-routes.js'
 import { createWhatsAppWebhookRoutes } from './routes/whatsapp-webhook-routes.js'
 import { createCalendarRoutes } from './routes/calendar-routes.js'
@@ -369,9 +372,14 @@ app.use('/api/pipelines', createPipelineRoutes(pipelineService))
   // Catalogo de modulos vendaveis. Admin edita, LP consome via endpoint
   // publico separado (sem auth) pra renderizar o "monte seu plano".
   const moduleRepository = new ModuleRepository()
-  const moduleService = new ModuleService(moduleRepository)
+  // Bootstrap do agente IA quando o modulo ai_pre_atendimento e ativado.
+  const aiAgentConfigRepo = new AiAgentConfigRepository()
+  const userRepoForAiAgent = new UserRepository()
+  const aiAgentConfigService = new AiAgentConfigService(aiAgentConfigRepo, userRepoForAiAgent)
+  const moduleService = new ModuleService(moduleRepository, aiAgentConfigService)
   app.use('/api/modules', createModuleRoutes(moduleService))
   app.use('/api/public/modules', createPublicModuleRoutes(moduleService))
+  app.use('/api/ai-agent-config', createAiAgentConfigRoutes(aiAgentConfigService))
 
   // Checkout — publico. Fase 2: POST /intent manda email interno.
   // Fase 3 (futura): sobe pra criar preference Mercado Pago.
