@@ -109,6 +109,13 @@ const app = express()
 const PORT = process.env.PORT || 3002
 
 // Middleware
+// O app roda atrás do nginx. Sem isso o Express enxerga TODA requisição vindo
+// de 127.0.0.1 (o proxy), e o rate limit por IP vira um balde único
+// compartilhado por todo mundo — Facebook, clientes e navegadores juntos.
+// `1` = confia em exatamente um proxy à frente; `true` seria permissivo demais
+// (qualquer um poderia forjar X-Forwarded-For e escapar do limite).
+app.set('trust proxy', 1)
+
 // -----------------------------------------------------------------------------
 // Segurança HTTP (helmet) — headers padrão recomendados.
 // CSP fica DESLIGADA porque o Vite/React em prod inclui scripts inline e
@@ -342,11 +349,17 @@ app.use('/api/proposals', createProposalRoutes(proposalService))
 app.use('/api/whatsapp', createWhatsAppRoutes(whatsappService, whatsappProvider, whatsappSessionRepository, baileysProviderSingleton))
 app.use('/api/chat', createChatRoutes(chatService, chatEventBus))
 app.use('/api/leads', createLeadRoutes(leadService, leadSourceRepository))
-// Facebook/Instagram Lead Ads via App BRM central. Inclui o webhook público de
-// URL fixa (/api/meta/webhook) — por isso o rate limit, igual ao do WhatsApp.
+// Facebook/Instagram Lead Ads via App BRM central.
+//
+// O rate limit vale SÓ pro webhook público (/api/meta/webhook). Antes ele
+// cobria o namespace inteiro, então as chamadas autenticadas da tela
+// (status, auth-url, pages, connect) gastavam a mesma cota de 120/min que a
+// entrega de leads do Facebook — alguns clientes conectando ao mesmo tempo
+// podiam fazer o Facebook levar 429 e o lead se perder. Rota autenticada não
+// leva throttle, igual ao resto do CRM.
+app.use('/api/meta/webhook', webhookLimiter)
 app.use(
   '/api/meta',
-  webhookLimiter,
   createMetaRoutes(new MetaOAuthService(leadSourceRepository), leadService, leadSourceRepository)
 )
 app.use('/api/calendar', createCalendarRoutes(calendarEventService))
