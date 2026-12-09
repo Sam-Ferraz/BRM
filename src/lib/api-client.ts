@@ -594,6 +594,26 @@ export interface LeadSource {
   updated_at?: string
 }
 
+/**
+ * Estado da conexão Facebook/Instagram Lead Ads (App BRM central).
+ * `configured_on_server` é false quando falta META_APP_ID/META_APP_SECRET no
+ * backend — a UI avisa o admin em vez de mostrar um botão que não funciona.
+ */
+export interface MetaConnectionStatus {
+  connected: boolean
+  awaiting_page_choice: boolean
+  page_id?: string | null
+  page_name?: string | null
+  status?: 'active' | 'paused'
+  last_lead_at?: string | null
+  configured_on_server: boolean
+}
+
+export interface MetaPageOption {
+  id: string
+  name: string
+}
+
 export interface Lead {
   id: number
   source_id?: number | null
@@ -1498,6 +1518,38 @@ export const api = {
       delete: async (id: number): Promise<{ success: boolean }> => {
         return apiClient.delete<{ success: boolean }>(`/leads/sources/${id}`)
       },
+    },
+  },
+
+  // Facebook / Instagram Lead Ads — conexão de 1 clique via App BRM central.
+  // O cliente nunca informa App ID, token ou URL de webhook: tudo vem do
+  // OAuth. Só admin da conta acessa.
+  meta: {
+    status: async (): Promise<{ data: MetaConnectionStatus }> => {
+      return apiClient.get<{ data: MetaConnectionStatus }>('/meta/status')
+    },
+    /** URL do diálogo de autorização do Facebook (com state assinado). */
+    authUrl: async (): Promise<{ data: { url: string } }> => {
+      return apiClient.get<{ data: { url: string } }>('/meta/auth-url')
+    },
+    /** Páginas disponíveis quando o cliente administra mais de uma. */
+    pages: async (): Promise<{ data: MetaPageOption[] }> => {
+      return apiClient.get<{ data: MetaPageOption[] }>('/meta/pages')
+    },
+    connect: async (pageId: string): Promise<{ data: { page_id: string; page_name: string } }> => {
+      return apiClient.post<{ data: { page_id: string; page_name: string } }>('/meta/connect', {
+        page_id: pageId,
+      })
+    },
+    /** Desiste de escolher a Página, preservando a conexão que já valia. */
+    cancelChoice: async (): Promise<{ data: { success: boolean } }> => {
+      return apiClient.post<{ data: { success: boolean } }>('/meta/cancel-choice', {})
+    },
+    toggle: async (status: 'active' | 'paused'): Promise<{ data: { status: string } }> => {
+      return apiClient.post<{ data: { status: string } }>('/meta/toggle', { status })
+    },
+    disconnect: async (): Promise<{ data: { success: boolean } }> => {
+      return apiClient.delete<{ data: { success: boolean } }>('/meta/disconnect')
     },
   },
 

@@ -73,6 +73,8 @@ import { createProposalRoutes } from './routes/proposal-routes.js'
 import { createWhatsAppRoutes } from './routes/whatsapp-routes.js'
 import { createChatRoutes } from './routes/chat-routes.js'
 import { createLeadRoutes } from './routes/lead-routes.js'
+import { createMetaRoutes } from './routes/meta-routes.js'
+import { MetaOAuthService } from './services/meta-oauth-service.js'
 import { createLeadPipelineRoutes } from './routes/lead-pipeline-routes.js'
 import { LeadPipelineRepository } from './repositories/lead-pipeline-repository.js'
 import { LeadPipelineService } from './services/lead-pipeline-service.js'
@@ -340,6 +342,13 @@ app.use('/api/proposals', createProposalRoutes(proposalService))
 app.use('/api/whatsapp', createWhatsAppRoutes(whatsappService, whatsappProvider, whatsappSessionRepository, baileysProviderSingleton))
 app.use('/api/chat', createChatRoutes(chatService, chatEventBus))
 app.use('/api/leads', createLeadRoutes(leadService, leadSourceRepository))
+// Facebook/Instagram Lead Ads via App BRM central. Inclui o webhook público de
+// URL fixa (/api/meta/webhook) — por isso o rate limit, igual ao do WhatsApp.
+app.use(
+  '/api/meta',
+  webhookLimiter,
+  createMetaRoutes(new MetaOAuthService(leadSourceRepository), leadService, leadSourceRepository)
+)
 app.use('/api/calendar', createCalendarRoutes(calendarEventService))
 app.use('/api/google-calendar', createGoogleCalendarRoutes(googleCalendarService))
 app.use('/api/user-mgmt', createUserManagementRoutes(userManagementService, permissionService))

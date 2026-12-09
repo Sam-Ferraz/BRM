@@ -131,6 +131,55 @@ jobs:
           echo "OK"
           EOF
 
+      - name: Sincroniza credenciais do Meta (Lead Ads) no .env
+        # App BRM central do Facebook. META_APP_ID/SECRET/VERIFY_TOKEN sao os
+        # MESMOS de staging (mesmo app, um App Review so). O RELAY aponta pro
+        # outro ambiente: prod recebe do Facebook e reenvia pra QA o que nao e
+        # dele. Ver relayToOtherEnvironments em server/routes/meta-routes.ts.
+        #
+        # Diferente do passo acima, um secret vazio aqui PRESERVA o valor que
+        # ja esta no .env em vez de apagar a linha — evita que um deploy
+        # derrube a integracao de um cliente de producao.
+        run: |
+          ssh "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}" bash <<EOF
+          set -e
+          META_APP_ID='${{ secrets.META_APP_ID }}'
+          META_APP_SECRET='${{ secrets.META_APP_SECRET }}'
+          META_WEBHOOK_VERIFY_TOKEN='${{ secrets.META_WEBHOOK_VERIFY_TOKEN }}'
+          META_WEBHOOK_RELAY_URL='${{ secrets.META_WEBHOOK_RELAY_URL_PROD }}'
+          ENV_FILE=""
+          for candidate in /opt/brm/prod/.env /opt/brm/production/.env /opt/brm/.env /opt/brm/current/.env /srv/brm/.env /home/brm/.env; do
+            if [ -f "\$candidate" ]; then
+              ENV_FILE="\$candidate"
+              break
+            fi
+          done
+          if [ -z "\$ENV_FILE" ]; then
+            echo "ERRO: .env nao encontrado em paths conhecidos" >&2
+            exit 1
+          fi
+          echo "Atualizando Meta em \$ENV_FILE"
+          cp "\$ENV_FILE" "\$ENV_FILE.metabak.\$(date +%s)"
+          set_var() {
+            key="\$1"
+            val="\$2"
+            if [ -z "\$val" ]; then
+              echo "  \$key: secret vazio — mantendo valor atual do .env"
+              return 0
+            fi
+            tmp="\$ENV_FILE.tmp.\$\$"
+            grep -vE "^\${key}=" "\$ENV_FILE" > "\$tmp" || true
+            echo "\${key}=\${val}" >> "\$tmp"
+            mv "\$tmp" "\$ENV_FILE"
+            echo "  \$key: atualizado"
+          }
+          set_var META_APP_ID "\$META_APP_ID"
+          set_var META_APP_SECRET "\$META_APP_SECRET"
+          set_var META_WEBHOOK_VERIFY_TOKEN "\$META_WEBHOOK_VERIFY_TOKEN"
+          set_var META_WEBHOOK_RELAY_URL "\$META_WEBHOOK_RELAY_URL"
+          echo "OK"
+          EOF
+
       - name: Roda deploy remoto (prod) pelo ref informado
         run: |
           ssh "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}" \

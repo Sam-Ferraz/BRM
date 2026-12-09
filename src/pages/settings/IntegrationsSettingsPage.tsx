@@ -5,11 +5,13 @@ import { ArrowLeft, Link2 } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
 import { ImportLeadsCard } from "@/components/import-leads-card"
 import { SiteApiCard } from "@/components/site-api-card"
+import { MetaLeadsCard } from "@/components/meta-leads-card"
 
 /**
- * Sub-pagina de Integracoes (admin) — agrupa os cards de import de leads
- * (CSV) e configuracao de API publica pra o site institucional enviar
- * leads automaticamente.
+ * Sub-pagina de Integracoes (admin) — agrupa:
+ *   - Facebook/Instagram Lead Ads (leads dos anuncios entram automaticamente)
+ *   - Import de leads por CSV
+ *   - API publica pro site institucional
  */
 export default function IntegrationsSettingsPage() {
   const { t } = useTranslation()
@@ -42,6 +44,7 @@ export default function IntegrationsSettingsPage() {
             Integrações
           </h1>
 
+          <MetaLeadsCard />
           <ImportLeadsCard />
           <SiteApiCard />
         </div>

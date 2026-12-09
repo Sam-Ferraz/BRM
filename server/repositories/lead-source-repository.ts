@@ -49,6 +49,51 @@ export class LeadSourceRepository extends BaseRepository {
     }
   }
 
+  /**
+   * Busca a fonte Meta pelo ID da Página do Facebook (config->>'page_id').
+   *
+   * Usado pelo webhook CENTRAL do App BRM (/api/meta/webhook), que tem URL
+   * fixa pra todos os clientes — o Facebook permite só uma Callback URL por
+   * app. Como não há token na URL pra identificar o tenant, o page_id que vem
+   * no payload (entry[].id) é o que diz de qual conta é o lead.
+   *
+   * NÃO recebe accountId: a chamada vem do webhook público, sem usuário
+   * logado. O account_id sai de source.account_id.
+   */
+  async findByPageId(pageId: string): Promise<LeadSource | null> {
+    const client = await this.getClient()
+    try {
+      const result = await client.query(
+        `SELECT * FROM lead_sources
+         WHERE type = 'meta' AND config->>'page_id' = $1
+         ORDER BY created_at DESC LIMIT 1`,
+        [pageId]
+      )
+      return result.rows.length > 0 ? result.rows[0] : null
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
+   * Fonte Meta de uma conta (só pode haver uma conexão de Lead Ads por conta).
+   * Usada pelo fluxo OAuth pra decidir entre criar e atualizar.
+   */
+  async findMetaByAccount(accountId: number): Promise<LeadSource | null> {
+    const client = await this.getClient()
+    try {
+      const result = await client.query(
+        `SELECT * FROM lead_sources
+         WHERE account_id = $1 AND type = 'meta'
+         ORDER BY created_at DESC LIMIT 1`,
+        [accountId]
+      )
+      return result.rows.length > 0 ? result.rows[0] : null
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
   async create(accountId: number, input: {
     name: string
     type: LeadSourceType
