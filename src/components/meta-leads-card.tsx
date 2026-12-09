@@ -197,7 +197,9 @@ export function MetaLeadsCard() {
             <Facebook className="w-5 h-5 text-[#0866FF]" />
             Facebook e Instagram
           </span>
-          {isConnected && (
+          {/* Sem credenciais no servidor o card mostra o aviso de pendência —
+              exibir "Conectado" junto deixaria a tela se contradizendo. */}
+          {isConnected && status?.configured_on_server && (
             <Badge
               variant="outline"
               className={
@@ -229,11 +231,15 @@ export function MetaLeadsCard() {
           <div className="flex items-start gap-2 rounded-md border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-300">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="font-medium">Integração ainda não liberada neste servidor</p>
+              <p className="font-medium">Falta liberar a conexão neste servidor</p>
               <p>
-                Falta cadastrar as credenciais do App BRM no servidor
-                (<code className="font-mono">META_APP_ID</code> e{" "}
-                <code className="font-mono">META_APP_SECRET</code>). Fale com o suporte do BRM.
+                {isConnected
+                  ? "A conexão desta conta foi preservada e nada se perdeu. Para usar o botão de conectar, o servidor precisa receber as credenciais do App BRM."
+                  : "O servidor ainda não recebeu as credenciais do App BRM, então o botão de conectar fica indisponível."}{" "}
+                Se você administra o BRM, cadastre{" "}
+                <code className="font-mono">META_APP_ID</code> e{" "}
+                <code className="font-mono">META_APP_SECRET</code>. Caso contrário, fale com o
+                suporte.
               </p>
             </div>
           </div>
