@@ -40,6 +40,14 @@ export function MetaLeadsCard() {
   const [loading, setLoading] = useState(true)
   const [connecting, setConnecting] = useState(false)
   const [savingPage, setSavingPage] = useState<string | null>(null)
+  /**
+   * Autorização rodando numa aba separada. Guarda como a conexão estava ANTES
+   * de abrir a aba — sem essa foto, "Trocar página" acharia que já conectou no
+   * primeiro instante, porque `connected` já era true quando o cliente clicou.
+   */
+  const [awaitingTab, setAwaitingTab] = useState<
+    { pageId: string | null; choosing: boolean } | null
+  >(null)
 
   const loadStatus = useCallback(async () => {
     try {
@@ -101,18 +109,93 @@ export function MetaLeadsCard() {
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams, toast])
 
-  /** Manda o navegador pro diálogo de autorização do Facebook. */
+  /**
+   * Enquanto a autorização acontece na outra aba, esta fica conferindo o
+   * status sozinha — assim o card se atualiza sem o cliente precisar recarregar
+   * nada. Confere a cada 3s e também quando a janela volta ao foco (o cliente
+   * fechou a aba do Facebook e voltou pra cá).
+   *
+   * Só considera "pronto" o que MUDOU em relação à foto tirada no clique.
+   */
+  useEffect(() => {
+    if (!awaitingTab) return
+    const base = awaitingTab
+    let parado = false
+
+    const conferir = async () => {
+      if (parado) return
+      let data: MetaConnectionStatus
+      try {
+        data = (await api.meta.status()).data
+      } catch {
+        return // rede instável: tenta no próximo ciclo
+      }
+      if (parado) return
+
+      const precisaEscolher = data.awaiting_page_choice && !base.choosing
+      const conectouPagina = data.connected && data.page_id !== base.pageId
+      if (!precisaEscolher && !conectouPagina) return
+
+      parado = true
+      setAwaitingTab(null)
+      await loadStatus()
+      toast(
+        precisaEscolher
+          ? {
+              title: "Quase lá",
+              description: "Escolhe abaixo qual página você quer conectar.",
+            }
+          : {
+              title: "Facebook conectado!",
+              description: data.page_name
+                ? `Os leads da página "${data.page_name}" já entram direto no BRM.`
+                : "Os leads dos seus anúncios já entram direto no BRM.",
+            }
+      )
+    }
+
+    const intervalo = setInterval(conferir, 3000)
+    window.addEventListener("focus", conferir)
+    // Teto de 10 min: se o cliente desistiu e deixou a aba aberta, para de
+    // consultar o servidor em vez de ficar batendo pra sempre.
+    const limite = setTimeout(() => setAwaitingTab(null), 10 * 60 * 1000)
+
+    return () => {
+      parado = true
+      clearInterval(intervalo)
+      clearTimeout(limite)
+      window.removeEventListener("focus", conferir)
+    }
+  }, [awaitingTab, loadStatus, toast])
+
+  /**
+   * Abre o diálogo do Facebook numa ABA NOVA e mantém o BRM aberto aqui.
+   * Sair do BRM no meio do trabalho pra autorizar era desnecessário — e se o
+   * cliente desistisse no Facebook, voltava com a tela recarregada do zero.
+   *
+   * Se o navegador bloquear a aba (bloqueador de pop-up), cai no redirect
+   * antigo: melhor sair da página do que o botão não fazer nada.
+   */
   const handleConnect = async () => {
     setConnecting(true)
     try {
       const { data } = await api.meta.authUrl()
-      window.location.href = data.url
+      const aba = window.open(data.url, "_blank", "noopener,noreferrer")
+      if (!aba) {
+        window.location.href = data.url
+        return
+      }
+      setAwaitingTab({
+        pageId: status?.page_id ?? null,
+        choosing: !!status?.awaiting_page_choice,
+      })
     } catch (err) {
       toast({
         title: "Erro ao iniciar conexão",
         description: err instanceof Error ? err.message : String(err),
         variant: "destructive",
       })
+    } finally {
       setConnecting(false)
     }
   }
@@ -221,6 +304,27 @@ export function MetaLeadsCard() {
           cai <strong className="text-foreground">na hora</strong> na triagem de
           Leads do BRM, com nome, telefone e e-mail.
         </p>
+
+        {/* Autorização rodando na outra aba — o cliente precisa saber que esta
+            tela está esperando, senão parece que o botão não fez nada. */}
+        {awaitingTab && (
+          <div className="flex items-start gap-2 rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 p-3 text-xs text-blue-900 dark:text-blue-300">
+            <Loader2 className="w-4 h-4 shrink-0 mt-0.5 animate-spin" />
+            <div className="space-y-1.5">
+              <p className="font-medium">Autorize na outra aba</p>
+              <p>
+                Abrimos o Facebook numa aba nova pra você não perder o que estava
+                fazendo aqui. Quando terminar lá, esta tela se atualiza sozinha.
+              </p>
+              <button
+                onClick={() => setAwaitingTab(null)}
+                className="underline underline-offset-2 hover:no-underline"
+              >
+                Desisti, parar de esperar
+              </button>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
