@@ -114,6 +114,22 @@ export class BaileysWhatsAppProvider implements WhatsAppProvider {
   logEvent(userId: number, event: string, detail?: string): void {
     this.debugLog.unshift({ at: new Date().toISOString(), userId, event, detail })
     if (this.debugLog.length > 50) this.debugLog.pop()
+
+    // Eventos de ligação vão TAMBÉM pro log do processo (pm2). O debugLog
+    // acima guarda só 50 entradas na memória e é exposto apenas pelo endpoint
+    // /whatsapp/baileys-debug, que nenhuma tela consome — numa conversa
+    // movimentada a ligação some antes de alguém conseguir olhar.
+    //
+    // Sem isso não dá pra responder a pergunta que importa quando uma ligação
+    // não aparece no BRM: o WhatsApp chegou a entregar o evento? Só os
+    // eventos de chamada são logados; `msg_shape` sai pra toda mensagem e
+    // entope o log, então entra apenas quando traz um callLog dentro.
+    const ehLigacao =
+      event.startsWith('call') ||
+      (event === 'msg_shape' && /call/i.test(detail ?? ''))
+    if (ehLigacao) {
+      console.log(`[Baileys][call] user=${userId} ${event} ${detail ?? ''}`)
+    }
   }
 
   getDebug(userId: number): {
