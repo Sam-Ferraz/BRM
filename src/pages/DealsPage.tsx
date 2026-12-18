@@ -295,9 +295,13 @@ export default function DealsPage() {
     } catch (error) {
       // Rollback: volta ao estado anterior recarregando do backend
       fetchDeals()
+      // Mostra o motivo que o backend deu. O texto genérico sozinho obrigava
+      // a ir no log do servidor pra descobrir qualquer coisa.
+      const motivo = error instanceof Error ? error.message : String(error)
+      console.error('Falha ao mudar status do negócio:', { dealId, newStatus, error })
       toast({
         title: t("error"),
-        description: t("dealUpdateError"),
+        description: motivo ? `${t("dealUpdateError")} — ${motivo}` : t("dealUpdateError"),
         variant: "destructive",
       })
     }

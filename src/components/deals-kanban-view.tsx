@@ -690,7 +690,15 @@ function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, 
               <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
+          {/* O Card inteiro tem onClick={onEdit}. Eventos do React sobem pela
+              árvore de COMPONENTES, não pela DOM, então o clique num item daqui
+              chega no Card mesmo o menu estando num portal — e o editor abria
+              por cima. Barrar no Content cobre todos os itens de uma vez. */}
+          <DropdownMenuContent
+            align="end"
+            className="w-52"
+            onClick={(e) => e.stopPropagation()}
+          >
             <DropdownMenuItem onClick={onEdit}>
               <Pencil className="w-3.5 h-3.5 mr-2" />
               Editar
