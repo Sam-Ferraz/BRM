@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, BarChart3, TrendingUp } from "lucide-react"
+import { ArrowLeft, BarChart3, TrendingUp, Target } from "lucide-react"
 import { ChartContainer } from "@/components/ui/chart-simple"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, LabelList, Legend } from "recharts"
 import { useAuth } from "@/hooks/use-auth"
@@ -174,7 +174,10 @@ function BarraMetaRealizado(props: any) {
   const hMeta = meta * px
   const hReal = real * px
 
-  const larguraReal = Math.max(3, width * 0.5)
+  // A cinza ocupa a largura toda da faixa; a colorida fica mais estreita por
+  // cima. Alargar a cinza é só aumentar o maxBarSize das Bars — esta razão
+  // controla o quanto a colorida fica fina dentro dela.
+  const larguraReal = Math.max(3, width * 0.4)
   const xReal = x + (width - larguraReal) / 2
   const topoDesenho = base - Math.max(hMeta, hReal)
   const pct = payload?.[pctKey]
@@ -209,6 +212,7 @@ function StatCard({
   label,
   value,
   valueClassName,
+  labelClassName = 'text-muted-foreground',
   title,
 }: {
   icon: React.ReactNode
@@ -216,6 +220,7 @@ function StatCard({
   label: string
   value: string
   valueClassName: string
+  labelClassName?: string
   title?: string
 }) {
   return (
@@ -224,7 +229,7 @@ function StatCard({
         <div className="flex items-center gap-3">
           <div className={`p-2.5 rounded-lg shrink-0 ${iconBg}`}>{icon}</div>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-muted-foreground truncate">{label}</p>
+            <p className={`text-sm font-medium truncate ${labelClassName}`}>{label}</p>
             <p className={`text-2xl font-bold ${valueClassName}`}>{value}</p>
           </div>
         </div>
@@ -764,7 +769,7 @@ export default function AnalyticsPage() {
                         desenho real sai do shape. */}
                     <Bar
                       dataKey="topoAtend"
-                      maxBarSize={18}
+                      maxBarSize={26}
                       isAnimationActive={false}
                       shape={
                         <BarraMetaRealizado
@@ -777,7 +782,7 @@ export default function AnalyticsPage() {
                     />
                     <Bar
                       dataKey="topoAgend"
-                      maxBarSize={18}
+                      maxBarSize={26}
                       isAnimationActive={false}
                       shape={
                         <BarraMetaRealizado
@@ -790,7 +795,7 @@ export default function AnalyticsPage() {
                     />
                     <Bar
                       dataKey="topoVisit"
-                      maxBarSize={18}
+                      maxBarSize={26}
                       isAnimationActive={false}
                       shape={
                         <BarraMetaRealizado
@@ -809,10 +814,15 @@ export default function AnalyticsPage() {
 
             {/* Coluna direita 1/4: indicadores do período filtrado */}
             <div className="lg:col-span-1 flex flex-col gap-4">
+              {/* Meta em cinza claro de propósito: ela é a referência, não um
+                  resultado. Verde/vermelho ficam reservados pros cards que
+                  dizem se foi bem ou mal. Ícone de alvo em vez da seta, que
+                  era igual à do card de Realizados. */}
               <StatCard
-                icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
-                iconBg="bg-emerald-100"
+                icon={<Target className="w-5 h-5 text-slate-500" />}
+                iconBg="bg-slate-100"
                 label="Meta"
+                labelClassName="text-slate-400"
                 value={metas.appointments > 0 ? String(metas.appointments) : '—'}
                 valueClassName="text-foreground"
                 title={
