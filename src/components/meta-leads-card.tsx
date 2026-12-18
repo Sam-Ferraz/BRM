@@ -48,6 +48,8 @@ export function MetaLeadsCard() {
   const [awaitingTab, setAwaitingTab] = useState<
     { pageId: string | null; choosing: boolean } | null
   >(null)
+  /** URL do Facebook quando o navegador bloqueou a aba — vira link manual. */
+  const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
 
   const loadStatus = useCallback(async () => {
     try {
@@ -169,22 +171,29 @@ export function MetaLeadsCard() {
   }, [awaitingTab, loadStatus, toast])
 
   /**
-   * Abre o diálogo do Facebook numa ABA NOVA e mantém o BRM aberto aqui.
-   * Sair do BRM no meio do trabalho pra autorizar era desnecessário — e se o
-   * cliente desistisse no Facebook, voltava com a tela recarregada do zero.
+   * Abre o diálogo do Facebook numa ABA NOVA. Esta página NUNCA sai do BRM.
    *
-   * Se o navegador bloquear a aba (bloqueador de pop-up), cai no redirect
-   * antigo: melhor sair da página do que o botão não fazer nada.
+   * CUIDADO com a flag "noopener" aqui: com ela, window.open devolve null
+   * mesmo quando a aba abre normalmente. Usar esse null como "pop-up
+   * bloqueado" fazia a página atual navegar junto — a aba abria E o BRM saía
+   * do ar embaixo do cliente. Sem a flag, o retorno é a janela de verdade e
+   * null volta a significar só uma coisa: bloqueado. A referência de volta
+   * (opener) é cortada logo em seguida, que era o motivo de querer noopener.
+   *
+   * Se o navegador bloquear mesmo, mostramos o link pro cliente clicar — nunca
+   * tiramos ele da tela sem avisar.
    */
   const handleConnect = async () => {
     setConnecting(true)
     try {
       const { data } = await api.meta.authUrl()
-      const aba = window.open(data.url, "_blank", "noopener,noreferrer")
+      const aba = window.open(data.url, "_blank")
       if (!aba) {
-        window.location.href = data.url
+        setBlockedUrl(data.url)
         return
       }
+      aba.opener = null
+      setBlockedUrl(null)
       setAwaitingTab({
         pageId: status?.page_id ?? null,
         choosing: !!status?.awaiting_page_choice,
@@ -304,6 +313,34 @@ export function MetaLeadsCard() {
           cai <strong className="text-foreground">na hora</strong> na triagem de
           Leads do BRM, com nome, telefone e e-mail.
         </p>
+
+        {/* Pop-up bloqueado: o cliente abre no tempo dele, sem perder esta tela */}
+        {blockedUrl && (
+          <div className="flex items-start gap-2 rounded-md border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-300">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="space-y-1.5">
+              <p className="font-medium">Seu navegador bloqueou a janela do Facebook</p>
+              <p>
+                Libere o pop-up para este site, ou{" "}
+                <a
+                  href={blockedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    setAwaitingTab({
+                      pageId: status?.page_id ?? null,
+                      choosing: !!status?.awaiting_page_choice,
+                    })
+                  }
+                  className="underline font-medium"
+                >
+                  clique aqui para abrir numa aba nova
+                </a>
+                .
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Autorização rodando na outra aba — o cliente precisa saber que esta
             tela está esperando, senão parece que o botão não fez nada. */}
