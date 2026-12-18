@@ -254,6 +254,127 @@ export class DealRepository extends BaseRepository {
     }
   }
 
+  /**
+   * Transfere o Negócio pra outra pessoa da equipe (fluxo SDR → corretor).
+   *
+   * Troca o dono e grava o histórico na MESMA transação: se o insert do
+   * histórico falhar, a troca de dono volta atrás. Transferência sem rastro
+   * é pior do que transferência nenhuma — numa imobiliária isso decide
+   * comissão.
+   *
+   * Devolve null se o negócio não existe nessa conta.
+   */
+  async transfer(
+    accountId: number,
+    dealId: number,
+    toUserId: number,
+    performedBy: number,
+    note?: string | null
+  ): Promise<Deal | null> {
+    return this.withTransaction(async (client) => {
+      // FOR UPDATE: duas transferências simultâneas do mesmo negócio
+      // gravariam dois históricos com a mesma origem, mentindo sobre a
+      // cadeia. O lock serializa e a segunda enxerga o dono novo.
+      const atual = await client.query<{ user_id: number | null }>(
+        'SELECT user_id FROM deals WHERE id = $1 AND account_id = $2 FOR UPDATE',
+        [dealId, accountId]
+      )
+      if (atual.rows.length === 0) return null
+      const fromUserId = atual.rows[0].user_id
+
+      // Transferir pra quem já é dono não é erro, mas também não é evento:
+      // devolve o negócio sem sujar o histórico com uma linha inócua.
+      if (fromUserId === toUserId) {
+        const inalterado = await client.query<Deal>(
+          'SELECT * FROM deals WHERE id = $1 AND account_id = $2',
+          [dealId, accountId]
+        )
+        return inalterado.rows[0] ?? null
+      }
+
+      const atualizado = await client.query<Deal>(
+        `UPDATE deals SET user_id = $1, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $2 AND account_id = $3 RETURNING *`,
+        [toUserId, dealId, accountId]
+      )
+
+      await client.query(
+        `INSERT INTO deal_transfers
+           (account_id, deal_id, from_user_id, to_user_id, performed_by, note)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [accountId, dealId, fromUserId, toUserId, performedBy, note ?? null]
+      )
+
+      return atualizado.rows[0] ?? null
+    })
+  }
+
+  /** Um Negócio pelo id, escopado na conta. */
+  async findById(accountId: number, id: number): Promise<Deal | null> {
+    const client = await this.getClient()
+    try {
+      const result = await client.query<Deal>(
+        'SELECT * FROM deals WHERE id = $1 AND account_id = $2',
+        [id, accountId]
+      )
+      return result.rows[0] ?? null
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
+   * O destinatário existe, está ATIVO e é da mesma conta?
+   *
+   * Sem essa checagem dava pra transferir um cliente pra um id qualquer —
+   * inclusive de outra imobiliária — e o negócio sumiria do sistema, já que
+   * a listagem filtra por dono.
+   */
+  async isActiveUserOfAccount(accountId: number, userId: number): Promise<boolean> {
+    const client = await this.getClient()
+    try {
+      const result = await client.query(
+        'SELECT 1 FROM users WHERE id = $1 AND account_id = $2 AND active = TRUE LIMIT 1',
+        [userId, accountId]
+      )
+      return result.rows.length > 0
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /** Histórico de transferências de um Negócio, mais recente primeiro. */
+  async listTransfers(accountId: number, dealId: number): Promise<Array<{
+    id: number
+    from_user_name: string | null
+    to_user_name: string | null
+    performed_by_name: string | null
+    note: string | null
+    created_at: string
+  }>> {
+    const client = await this.getClient()
+    try {
+      const result = await client.query(
+        `SELECT t.id,
+                uf.name AS from_user_name,
+                ut.name AS to_user_name,
+                up.name AS performed_by_name,
+                t.note,
+                t.created_at
+           FROM deal_transfers t
+           LEFT JOIN users uf ON uf.id = t.from_user_id
+           LEFT JOIN users ut ON ut.id = t.to_user_id
+           LEFT JOIN users up ON up.id = t.performed_by
+          WHERE t.account_id = $1 AND t.deal_id = $2
+          ORDER BY t.created_at DESC`,
+        [accountId, dealId]
+      )
+      return result.rows
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
   async delete(accountId: number, id: number): Promise<boolean> {
     const client = await this.getClient()
     try {

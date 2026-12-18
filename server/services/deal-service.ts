@@ -148,4 +148,55 @@ export class DealService {
       throw new Error('Internal server error')
     }
   }
+
+  /**
+   * Transferência de Negócio (fluxo SDR → corretor).
+   *
+   * Quem pode transferir:
+   *   • admin e gerente — qualquer negócio da conta (precisam remanejar)
+   *   • SDR            — qualquer negócio, porque é exatamente o trabalho
+   *                      dele: qualificar e entregar pro corretor
+   *   • demais papéis  — só o próprio negócio ("passar meu cliente adiante")
+   *
+   * A regra impede o caso que importa: um corretor PUXAR pra si o cliente de
+   * outro corretor sem ninguém ver.
+   */
+  async transferDeal(
+    accountId: number,
+    dealId: number,
+    input: { toUserId: number; note?: string | null },
+    requester: { userId: number; role: string }
+  ): Promise<Deal> {
+    const toUserId = Number(input.toUserId)
+    if (!Number.isInteger(toUserId) || toUserId <= 0) {
+      throw new Error('destinatário inválido')
+    }
+
+    const destinoValido = await this.dealRepository.isActiveUserOfAccount(accountId, toUserId)
+    if (!destinoValido) {
+      throw new Error('destinatário não encontrado ou inativo')
+    }
+
+    const deal = await this.dealRepository.findById(accountId, dealId)
+    if (!deal) throw new Error('Negócio não encontrado')
+
+    const podeQualquerNegocio = ['admin', 'manager', 'sdr'].includes(requester.role)
+    if (!podeQualquerNegocio && deal.user_id !== requester.userId) {
+      throw new Error('sem permissão para transferir este negócio')
+    }
+
+    const atualizado = await this.dealRepository.transfer(
+      accountId,
+      dealId,
+      toUserId,
+      requester.userId,
+      input.note ?? null
+    )
+    if (!atualizado) throw new Error('Negócio não encontrado')
+    return atualizado
+  }
+
+  async getDealTransfers(accountId: number, dealId: number) {
+    return { data: await this.dealRepository.listTransfers(accountId, dealId) }
+  }
 }

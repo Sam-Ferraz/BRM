@@ -311,6 +311,18 @@ export interface Deal {
    * no card do Kanban. NÃO é updated_at — esse muda a cada edição.
    */
   status_changed_at?: string | null
+  /** Dono atual do Negócio. Muda quando alguém transfere pra outro corretor. */
+  user_id?: number
+}
+
+/** Uma linha do histórico de transferências de um Negócio. */
+export interface DealTransfer {
+  id: number
+  from_user_name: string | null
+  to_user_name: string | null
+  performed_by_name: string | null
+  note: string | null
+  created_at: string
 }
 
 export interface Pipeline {
@@ -752,6 +764,21 @@ export const api = {
 
     delete: async (id: number): Promise<{ success: boolean }> => {
       return apiClient.delete<{ success: boolean }>(`/deals/${id}`)
+    },
+
+    /**
+     * Transfere o Negócio pra outra pessoa da equipe (fluxo SDR → corretor).
+     * O backend grava o histórico e decide quem tem permissão.
+     */
+    transfer: async (id: number, toUserId: number, note?: string): Promise<{ data: Deal }> => {
+      return apiClient.post<{ data: Deal }>(`/deals/${id}/transfer`, {
+        to_user_id: toUserId,
+        note: note ?? null,
+      })
+    },
+
+    getTransfers: async (id: number): Promise<{ data: DealTransfer[] }> => {
+      return apiClient.get<{ data: DealTransfer[] }>(`/deals/${id}/transfers`)
     },
 
     getWithoutFollowUps: async (): Promise<ApiResponse<Deal>> => {

@@ -93,6 +93,55 @@ export function createDealRoutes(dealService: DealService): Router {
     }
   })
 
+  // ---------------------------------------------------------------------
+  // Transferência de Negócio (SDR → corretor)
+  // ---------------------------------------------------------------------
+
+  router.post('/:id/transfer', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const accountId = req.user!.accountId
+      const dealId = parseInt(req.params.id)
+      if (!Number.isInteger(dealId)) {
+        res.status(400).json({ error: 'id inválido' })
+        return
+      }
+      const { to_user_id, note } = req.body
+      const deal = await dealService.transferDeal(
+        accountId,
+        dealId,
+        { toUserId: to_user_id, note },
+        { userId: req.user!.userId, role: req.user!.role }
+      )
+      res.json({ data: deal })
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'erro'
+      // Mensagens do service são de negócio (destinatário inválido, sem
+      // permissão) — devolver 500 nelas esconderia a causa do usuário.
+      const status = msg.includes('sem permissão')
+        ? 403
+        : msg.includes('não encontrado') || msg.includes('inválido') || msg.includes('inativo')
+          ? 400
+          : 500
+      if (status === 500) console.error('Error in deal transfer route:', error)
+      res.status(status).json({ error: msg })
+    }
+  })
+
+  router.get('/:id/transfers', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const dealId = parseInt(req.params.id)
+      if (!Number.isInteger(dealId)) {
+        res.status(400).json({ error: 'id inválido' })
+        return
+      }
+      const result = await dealService.getDealTransfers(req.user!.accountId, dealId)
+      res.json(result)
+    } catch (error) {
+      console.error('Error in deal transfers route:', error)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  })
+
   // Cadência: deals que precisam de tag vermelha no Kanban.
   // Filtrado por user_id do requester — cada corretor vê seus próprios.
   router.get('/analytics/cadence', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {

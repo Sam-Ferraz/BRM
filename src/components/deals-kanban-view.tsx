@@ -10,7 +10,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import { Pencil, ChevronDown, User, Package, Inbox, Clock } from "lucide-react"
+import { Pencil, ChevronDown, User, Package, Inbox, Clock, ArrowRightLeft } from "lucide-react"
 import { api, type Deal, type DealLabel, type LeadWithDetails } from "@/lib/api-client"
 import { useAccount } from "@/hooks/use-account"
 
@@ -148,9 +148,11 @@ interface DealsKanbanViewProps {
   leads?: LeadWithDetails[]
   onEdit: (deal: Deal) => void
   onStatusChange: (dealId: number, newStatus: Deal["status"]) => Promise<void>
+  /** Abre o diálogo de transferência (fluxo SDR → corretor). */
+  onTransfer?: (deal: Deal) => void
 }
 
-export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange }: DealsKanbanViewProps) {
+export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange, onTransfer }: DealsKanbanViewProps) {
   const { t } = useTranslation()
   const { account, updateConfig } = useAccount()
 
@@ -571,6 +573,7 @@ export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange }: D
                       onDragEnd={() => setDraggingId(null)}
                       onEdit={() => onEdit(deal)}
                       onMoveTo={(targetPhase) => handleManualStatusChange(deal, targetPhase)}
+                      onTransfer={onTransfer ? () => onTransfer(deal) : undefined}
                       needsCadence={cadenceSet.has(deal.id)}
                       labels={labelsByDeal.get(deal.id) || []}
                     />
@@ -651,11 +654,12 @@ interface DealCardProps {
   onDragEnd: () => void
   onEdit: () => void
   onMoveTo: (phase: PhaseColumn) => void
+  onTransfer?: () => void
   needsCadence?: boolean
   labels?: DealLabel[]
 }
 
-function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, needsCadence, labels = [] }: DealCardProps) {
+function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, onTransfer, needsCadence, labels = [] }: DealCardProps) {
   // Origem: lead vs manual (heurística — se tem lead_id no futuro, usar aquilo)
   const fromLead = deal.client_origin === "online_lead"
   const diasNaEtapa = daysInStage(deal)
@@ -691,6 +695,12 @@ function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, 
               <Pencil className="w-3.5 h-3.5 mr-2" />
               Editar
             </DropdownMenuItem>
+            {onTransfer && (
+              <DropdownMenuItem onClick={onTransfer}>
+                <ArrowRightLeft className="w-3.5 h-3.5 mr-2" />
+                Transferir para...
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs">Mover para</DropdownMenuLabel>
             {PHASES.filter((p) => STATUS_TO_PHASE[deal.status] !== p.key).map((p) => (

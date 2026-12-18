@@ -27,6 +27,7 @@ import { PipelineSwitcher } from "@/components/pipeline-switcher"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { DealForm } from "@/components/forms/deal-form"
 import { DealsKanbanView } from "@/components/deals-kanban-view"
+import { TransferDealDialog } from "@/components/transfer-deal-dialog"
 import { ManagePipelineColumnsDialog } from "@/components/manage-pipeline-columns-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/hooks/use-auth"
@@ -72,6 +73,10 @@ export default function DealsPage() {
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingDeal, setEditingDeal] = useState<Deal | undefined>()
+
+  // Transferência SDR → corretor
+  const [transferOpen, setTransferOpen] = useState(false)
+  const [transferringDeal, setTransferringDeal] = useState<Deal | null>(null)
   // Set de deal_ids com cadência ATRASADA (tag vermelha). Fetchado uma vez;
   // deals que não estão nesse set e são leads = OK (verde); os demais = N/A (cinza).
   const [cadenceOverdueSet, setCadenceOverdueSet] = useState<Set<number>>(() => new Set())
@@ -720,6 +725,13 @@ export default function DealsPage() {
               onOpenChange={setColumnsDialogOpen}
             />
 
+            <TransferDealDialog
+              deal={transferringDeal}
+              open={transferOpen}
+              onOpenChange={setTransferOpen}
+              onTransferred={fetchDeals}
+            />
+
             {loading ? (
               <div className="text-center py-8">{t('loadingDeals')}</div>
             ) : viewMode === "kanban" ? (
@@ -731,6 +743,10 @@ export default function DealsPage() {
                   setIsFormOpen(true)
                 }}
                 onStatusChange={handleStatusChange}
+                onTransfer={(deal) => {
+                  setTransferringDeal(deal)
+                  setTransferOpen(true)
+                }}
               />
             ) : (
               <Table>
