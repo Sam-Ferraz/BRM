@@ -291,6 +291,9 @@ function UserFormDialog({
   const [password, setPassword] = useState("")
   const [role, setRole] = useState<ManagedUserRole>("broker")
   const [active, setActive] = useState(true)
+  // String e não number: o campo vazio precisa significar "sem meta", e
+  // number com "" vira NaN no meio do caminho.
+  const [monthlyGoal, setMonthlyGoal] = useState("")
   const [saving, setSaving] = useState(false)
 
   // Seção de permissões
@@ -306,6 +309,7 @@ function UserFormDialog({
       setEmail(user.email)
       setRole(user.role)
       setActive(user.active)
+      setMonthlyGoal(user.monthly_goal != null ? String(user.monthly_goal) : "")
       setPassword("")
     } else {
       setName("")
@@ -313,6 +317,7 @@ function UserFormDialog({
       setPassword("")
       setRole("broker")
       setActive(true)
+      setMonthlyGoal("")
     }
     setPendingPerms(new Map())
     setPermView(null)
@@ -403,8 +408,15 @@ function UserFormDialog({
     setSaving(true)
     try {
       if (isEditing) {
-        // 1. Atualiza dados básicos
-        await api.userMgmt.updateUser(user!.id, { name, email, role, active })
+        // 1. Atualiza dados básicos. Campo de meta vazio = "sem meta" (null),
+        // que é diferente de meta 0.
+        await api.userMgmt.updateUser(user!.id, {
+          name,
+          email,
+          role,
+          active,
+          monthly_goal: monthlyGoal.trim() === "" ? null : Number(monthlyGoal),
+        })
         // 2. Salva overrides se houver mudanças
         if (permDirtyCount > 0) {
           const updates = Array.from(pendingPerms.entries()).map(([permission_id, allowed]) => ({
@@ -525,6 +537,27 @@ function UserFormDialog({
                 </SelectContent>
               </Select>
             </div>
+
+            {/* Meta mensal — só na edição. Na criação o usuário ainda não
+                existe no banco, e o PUT que grava a meta é outro endpoint. */}
+            {isEditing && (
+              <div className="space-y-2">
+                <Label htmlFor="user-monthly-goal">Meta mensal de atendimentos</Label>
+                <Input
+                  id="user-monthly-goal"
+                  type="number"
+                  min={0}
+                  step={1}
+                  placeholder="Sem meta"
+                  value={monthlyGoal}
+                  onChange={(e) => setMonthlyGoal(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Aparece no card "Meta" do BI. Em "Todos os corretores", o BI
+                  soma as metas da equipe. Deixe em branco para não definir meta.
+                </p>
+              </div>
+            )}
 
             {/* Seção de permissões — só na edição, e só se role != admin */}
             {isEditing && role !== "admin" && (

@@ -237,6 +237,8 @@ export interface ManagedUser {
   email: string
   role: ManagedUserRole
   active: boolean
+  /** Meta MENSAL de atendimentos. null = sem meta definida (≠ meta 0). */
+  monthly_goal?: number | null
   last_login_at?: string | null
   created_at?: string
   updated_at?: string
@@ -1221,9 +1223,26 @@ export const api = {
     },
     updateUser: async (
       id: number,
-      input: Partial<{ name: string; email: string; role: ManagedUserRole; active: boolean }>
+      input: Partial<{
+        name: string
+        email: string
+        role: ManagedUserRole
+        active: boolean
+        monthly_goal: number | null
+      }>
     ): Promise<{ data: ManagedUser }> => {
       return apiClient.put<{ data: ManagedUser }>(`/user-mgmt/users/${id}`, input)
+    },
+
+    /**
+     * Soma das metas mensais pro card "Meta" do BI. Sem userId = equipe
+     * ativa da conta. Ao contrário do resto deste bloco, NÃO é admin-only.
+     */
+    getGoalTotal: async (params?: { userId?: number }): Promise<{ total: number }> => {
+      const search = new URLSearchParams()
+      if (params?.userId != null) search.append('userId', String(params.userId))
+      const query = search.toString()
+      return apiClient.get<{ total: number }>(`/user-mgmt/goal-total${query ? `?${query}` : ''}`)
     },
     resetPassword: async (id: number, newPassword: string): Promise<{ success: boolean }> => {
       return apiClient.post<{ success: boolean }>(`/user-mgmt/users/${id}/reset-password`, {

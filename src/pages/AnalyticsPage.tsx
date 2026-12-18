@@ -105,17 +105,6 @@ const formatCombinedAnalytics = (
     }))
 }
 
-/**
- * PROVISÓRIO — meta de atendimentos do período.
- *
- * Não existe conceito de meta no sistema: nem coluna no banco, nem tela de
- * configuração. Este número está fixo no código, igual pra TODA conta, o que
- * não serve pra um produto multi-cliente. Está aqui só pra fechar o layout
- * enquanto o usuário define de onde a meta deve vir (por conta? por
- * corretor? por mês?).
- */
-const META_ATENDIMENTOS = 300
-
 /** Cartão de indicador da coluna à direita do gráfico de Atendimento. */
 function StatCard({
   icon,
@@ -123,15 +112,17 @@ function StatCard({
   label,
   value,
   valueClassName,
+  title,
 }: {
   icon: React.ReactNode
   iconBg: string
   label: string
   value: string
   valueClassName: string
+  title?: string
 }) {
   return (
-    <Card className="flex-1">
+    <Card className="flex-1" title={title}>
       <CardContent className="p-4 h-full flex items-center">
         <div className="flex items-center gap-3">
           <div className={`p-2.5 rounded-lg shrink-0 ${iconBg}`}>{icon}</div>
@@ -217,6 +208,8 @@ export default function AnalyticsPage() {
   const [lastPresentations, setLastPresentations] = useState<Deal[]>([])
   const [initialLoading, setInitialLoading] = useState(true)
   const [refetching, setRefetching] = useState(false)
+  // Meta MENSAL: do corretor selecionado, ou a soma da equipe ativa em "Todos".
+  const [metaMensal, setMetaMensal] = useState(0)
 
   // Indicadores do período filtrado, ao lado do gráfico de Atendimento.
   const totalRealizados = useMemo(
@@ -309,6 +302,24 @@ export default function AnalyticsPage() {
 
     fetchData()
   }, [timezone, funnelFromIso, funnelToIso, appointmentsFromIso, appointmentsToIso, userIdFilter])
+
+  // A meta só depende do corretor selecionado, não do período — por isso fica
+  // num efeito separado em vez de entrar no Promise.all acima.
+  useEffect(() => {
+    let ativo = true
+    api.userMgmt
+      .getGoalTotal({ userId: userIdFilter })
+      .then((res) => {
+        if (ativo) setMetaMensal(res.total ?? 0)
+      })
+      .catch(() => {
+        // Falha aqui não pode derrubar os gráficos — o card mostra "—".
+        if (ativo) setMetaMensal(0)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [userIdFilter])
 
   if (initialLoading) {
     return (
@@ -691,8 +702,13 @@ export default function AnalyticsPage() {
                 icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
                 iconBg="bg-emerald-100"
                 label="Meta"
-                value={String(META_ATENDIMENTOS)}
+                value={metaMensal > 0 ? String(metaMensal) : '—'}
                 valueClassName="text-foreground"
+                title={
+                  metaMensal > 0
+                    ? 'Meta mensal de atendimentos. Cadastrada por corretor na tela de Usuários.'
+                    : 'Nenhuma meta cadastrada. Defina em Configurações → Usuários, no campo "Meta mensal" de cada corretor.'
+                }
               />
               <StatCard
                 icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}

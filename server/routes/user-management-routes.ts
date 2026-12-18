@@ -3,6 +3,7 @@ import { UserManagementService } from '../services/user-management-service.js'
 import { PermissionService } from '../services/permission-service.js'
 import { ManagedUserRole } from '../types/index.js'
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
+import { resolveUserScope } from '../utils/user-scope.js'
 
 const VALID_ROLES: ManagedUserRole[] = ['admin', 'manager', 'broker', 'sdr', 'administrative']
 
@@ -29,6 +30,28 @@ export function createUserManagementRoutes(
     if (msg === 'email already registered') return 409
     return 400
   }
+
+  // ---------- Metas ----------
+
+  /**
+   * Soma das metas mensais, pro card "Meta" do BI.
+   *
+   * NÃO é admin-only de propósito: qualquer pessoa que abre o BI precisa do
+   * número. O que impede vazamento é o resolveUserScope — corretor que
+   * forjar ?userId= de um colega recebe a própria meta de volta. E a query
+   * é escopada por account_id.
+   */
+  router.get('/goal-total', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const accountId = req.user!.accountId
+      const userId = resolveUserScope(req.query.userId, req.user!)
+      const total = await userService.sumMonthlyGoal(accountId, userId)
+      res.json({ total })
+    } catch (err) {
+      console.error('goal-total error:', err)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  })
 
   // ---------- Usuários ----------
 
@@ -58,9 +81,9 @@ export function createUserManagementRoutes(
   router.put('/users/:id', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     if (!requireAdmin(req, res)) return
     try {
-      const { name, email, role, active } = req.body
+      const { name, email, role, active, monthly_goal } = req.body
       const user = await userService.update(req.user!.userId, parseInt(req.params.id), {
-        name, email, role, active,
+        name, email, role, active, monthly_goal,
       })
       res.json({ data: user })
     } catch (err) {

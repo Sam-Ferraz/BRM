@@ -92,6 +92,11 @@ export interface ManagedUser {
   email: string
   role: ManagedUserRole
   active: boolean
+  /**
+   * Meta MENSAL de atendimentos do corretor. Alimenta o card "Meta" do BI.
+   * null = sem meta definida (diferente de 0, que é "meta zero").
+   */
+  monthly_goal?: number | null
   last_login_at?: string | null
   created_at?: string
   updated_at?: string

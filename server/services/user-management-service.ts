@@ -38,12 +38,24 @@ export class UserManagementService {
   async update(
     currentUserId: number,
     targetId: number,
-    input: Partial<{ name: string; email: string; role: ManagedUserRole; active: boolean }>
+    input: Partial<{
+      name: string
+      email: string
+      role: ManagedUserRole
+      active: boolean
+      monthly_goal: number | null
+    }>
   ): Promise<ManagedUser> {
     const target = await this.repo.findById(targetId)
     if (!target) throw new Error('User not found')
 
-    const patch: Partial<{ name: string; email: string; role: ManagedUserRole; active: boolean }> = {}
+    const patch: Partial<{
+      name: string
+      email: string
+      role: ManagedUserRole
+      active: boolean
+      monthly_goal: number | null
+    }> = {}
     if (input.name !== undefined) {
       const name = input.name?.trim()
       if (!name) throw new Error('name is required')
@@ -64,11 +76,31 @@ export class UserManagementService {
     }
     if (input.active !== undefined) patch.active = !!input.active
 
+    if (input.monthly_goal !== undefined) {
+      // Campo vazio na tela chega como null/'' e significa "sem meta" —
+      // não é o mesmo que meta 0, que é uma escolha deliberada do admin.
+      if (input.monthly_goal === null || (input.monthly_goal as unknown) === '') {
+        patch.monthly_goal = null
+      } else {
+        const goal = Number(input.monthly_goal)
+        if (!Number.isInteger(goal) || goal < 0) throw new Error('monthly_goal invalid')
+        patch.monthly_goal = goal
+      }
+    }
+
     await this.assertNotLockingOutAdmins(currentUserId, target, patch)
 
     const updated = await this.repo.update(targetId, patch)
     if (!updated) throw new Error('User not found')
     return updated
+  }
+
+  /**
+   * Soma das metas mensais pro card "Meta" do BI. Sem userId soma a equipe
+   * ativa da conta; com userId devolve a meta daquele corretor.
+   */
+  async sumMonthlyGoal(accountId: number, userId?: number): Promise<number> {
+    return this.repo.sumMonthlyGoal(accountId, userId)
   }
 
   async resetPassword(_currentUserId: number, targetId: number, newPassword: string): Promise<void> {
