@@ -695,3 +695,139 @@ export interface AiAgentConfig {
   created_at?: string
   updated_at?: string
 }
+
+// ---------------------------------------------------------------------------
+// Painel de Gestão (BI) — linhas cruas do BiRepository e respostas da API
+// ---------------------------------------------------------------------------
+
+export interface BiFunnelCounts {
+  leads: number
+  attended: number
+  scheduled: number
+  visited: number
+  proposals: number
+  sold: number
+}
+
+export interface BiWorkTotals {
+  appointments: number
+  schedules: number
+  visits: number
+  proposals: number
+  sales: number
+}
+
+export interface BiOriginRow {
+  origin: string
+  leads: number
+  sold: number
+}
+
+export interface BiCadenceRow {
+  total: number
+  answered: number
+  in_cadence: number
+  no_return: number
+  d0_2: number
+  d3_5: number
+  d6_sla: number
+  dsla_14: number
+  d15_plus: number
+  avg_days: number | null
+  overdue_now: number
+}
+
+export interface BiSecretaryRow {
+  ai_enabled: boolean
+  ai_name: string | null
+  ai_conversations: number
+  ai_handoffs: number
+  ai_first_reply_sec: number | null
+  ai_schedules: number
+  sdr_users: number
+  sdr_conversations: number
+  sdr_appointments: number
+  sdr_first_reply_sec: number | null
+  sdr_schedules: number
+  sdr_transfers: number
+  schedules_total: number
+}
+
+export interface BiAgendaItemRow {
+  kind: 'schedule' | 'event'
+  id: number
+  title: string
+  detail: string | null
+  place: string | null
+  user_name: string | null
+  local_at: string
+  all_day: boolean
+}
+
+export interface BiRecentProposalRow {
+  id: number
+  deal_id: number | null
+  status: string
+  value: number | null
+  date: string
+  client: string | null
+  property_name: string | null
+  user_name: string | null
+}
+
+export interface BiRecentVisitRow {
+  id: number
+  deal_id: number | null
+  client: string | null
+  property_name: string | null
+  local_at: string
+  user_name: string | null
+  deal_status: string | null
+}
+
+export interface BiJourneyRow {
+  id: number
+  client: string
+  client_origin: string | null
+  status: string | null
+  property_name: string | null
+  owner_name: string | null
+  is_open: boolean
+  arrived_on: string
+  reached: number
+  last_activity: { type: string; answered: boolean; at: string; description: string | null } | null
+  first_transfer: { name: string | null; role: string | null } | null
+  next_action: { kind: 'followup' | 'schedule' | 'event'; label: string | null; at: string; all_day: boolean } | null
+}
+
+export type BiAgendaKind = 'arrival' | 'birthday' | 'award' | 'convention' | 'event'
+
+export interface BiOverview {
+  period: { from: string; to: string; timezone: string; userId: number | null; days: number }
+  funnel: BiFunnelCounts
+  work: {
+    done: BiWorkTotals
+    /** Meta do período (metas mensais rateadas por dia útil). null = sem meta cadastrada. */
+    goals: { appointments: number | null; schedules: number | null; visits: number | null }
+  }
+  origins: { total: number; previousTotal: number; rows: BiOriginRow[] }
+  cadence: BiCadenceRow & { slaDays: number }
+  /** Sempre a visão da conta inteira (setor de secretaria), mesmo com filtro de corretor. */
+  secretary: BiSecretaryRow
+  agenda: {
+    start: string
+    end: string
+    counts: Record<BiAgendaKind, number>
+    items: Array<BiAgendaItemRow & { type: BiAgendaKind }>
+  }
+  proposals: BiRecentProposalRow[]
+  visits: BiRecentVisitRow[]
+}
+
+export interface BiJourneyResponse {
+  total: number
+  withoutAction: number
+  limit: number
+  offset: number
+  rows: BiJourneyRow[]
+}

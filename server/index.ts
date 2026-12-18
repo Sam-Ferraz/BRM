@@ -28,6 +28,7 @@ import {
   GoogleCalendarRepository,
   ManagedUserRepository,
   PermissionRepository,
+  BiRepository,
   PipelineRepository
 } from './repositories/index.js'
 
@@ -49,6 +50,7 @@ import {
   GoogleCalendarService,
   UserManagementService,
   PermissionService,
+  BiService,
   PipelineService
 } from './services/index.js'
 import { StubWhatsAppProvider } from './services/whatsapp-provider.js'
@@ -99,6 +101,7 @@ import { createCalendarRoutes } from './routes/calendar-routes.js'
 import { createGoogleCalendarRoutes } from './routes/google-calendar-routes.js'
 import { createUserManagementRoutes } from './routes/user-management-routes.js'
 import { createPipelineRoutes } from './routes/pipeline-routes.js'
+import { createBiRoutes } from './routes/bi-routes.js'
 
 dotenv.config()
 
@@ -220,6 +223,7 @@ const leadRepository = new LeadRepository()
 const calendarEventRepository = new CalendarEventRepository()
 const googleCalendarRepository = new GoogleCalendarRepository()
 const managedUserRepository = new ManagedUserRepository()
+const biRepository = new BiRepository()
 const permissionRepository = new PermissionRepository()
 const pipelineRepository = new PipelineRepository()
 
@@ -244,6 +248,7 @@ const salesAgendaService = new SalesAgendaService(salesAgendaRepository)
 const followUpService = new FollowUpService(followUpRepository)
 const proposalService = new ProposalService(proposalRepository, dealRepository)
 const userManagementService = new UserManagementService(managedUserRepository)
+const biService = new BiService(biRepository, managedUserRepository)
 const permissionService = new PermissionService(permissionRepository)
 const pipelineService = new PipelineService(pipelineRepository)
 const googleCalendarService = new GoogleCalendarService(googleCalendarRepository)
@@ -366,6 +371,7 @@ app.use('/api/calendar', createCalendarRoutes(calendarEventService))
 app.use('/api/google-calendar', createGoogleCalendarRoutes(googleCalendarService))
 app.use('/api/user-mgmt', createUserManagementRoutes(userManagementService, permissionService))
 app.use('/api/pipelines', createPipelineRoutes(pipelineService))
+app.use('/api/bi', createBiRoutes(biService))
 {
   // Esteira de leads — CRUD das esteiras (a integração com escalação em
   // tempo real vem em iteração posterior).

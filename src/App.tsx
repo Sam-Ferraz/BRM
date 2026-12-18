@@ -8,6 +8,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import AnalyticsPage from './pages/AnalyticsPage'
+import AnalyticsLegacyPage from './pages/AnalyticsLegacyPage'
 import DealsPage from './pages/DealsPage'
 import ClientsPage from './pages/ClientsPage'
 import AppointmentsPage from './pages/AppointmentsPage'
@@ -59,6 +60,12 @@ function App() {
               <Route path="/analytics" element={
                 <ProtectedRoute>
                   <AnalyticsPage />
+                </ProtectedRoute>
+              } />
+              {/* BI antigo (gráficos por dia, ligações, repasses, radar) — mantido como fallback, sem item no menu */}
+              <Route path="/analytics-legacy" element={
+                <ProtectedRoute>
+                  <AnalyticsLegacyPage />
                 </ProtectedRoute>
               } />
               <Route path="/deals" element={

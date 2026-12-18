@@ -1,0 +1,635 @@
+import { BaseRepository } from './base-repository.js'
+import type {
+  BiAgendaItemRow,
+  BiCadenceRow,
+  BiFunnelCounts,
+  BiJourneyRow,
+  BiOriginRow,
+  BiRecentProposalRow,
+  BiRecentVisitRow,
+  BiSecretaryRow,
+  BiWorkTotals,
+} from '../types/index.js'
+
+/**
+ * Consultas agregadas do Painel de Gestão (BI).
+ *
+ * Convenções (as mesmas do resto do BRM):
+ *   - Timestamps são TIMESTAMP sem fuso gravados em UTC. Para achar o DIA
+ *     local usamos `timezone($tz, coluna AT TIME ZONE 'UTC')::date`.
+ *   - `origin_date` (deals), `proposal_date` e `sale_date` já são DATE.
+ *   - Tudo é escopado por account_id. `userId` (opcional) restringe ao
+ *     corretor — quem chama já passou pelo resolveUserScope.
+ */
+
+export interface BiPeriodParams {
+  from: string
+  to: string
+  timezone: string
+  userId?: number
+}
+
+/**
+ * Etapa máxima que o negócio alcançou, a partir do status atual E das
+ * evidências gravadas (atendimento respondido, agendamento, visita feita,
+ * proposta, venda). Assim um negócio descartado depois da visita continua
+ * contando como "chegou à visita" no funil.
+ *   0 = lead · 1 = atendido · 2 = agendou · 3 = visitou · 4 = proposta · 5 = venda
+ */
+const REACHED_STAGE_SQL = (alias: string) => `
+  GREATEST(
+    CASE ${alias}.status
+      WHEN 'visit_foreseen' THEN 2
+      WHEN 'visit_done'     THEN 3
+      WHEN 'proposal'       THEN 4
+      WHEN 'contract'       THEN 4
+      WHEN 'sold'           THEN 5
+      ELSE 0
+    END,
+    COALESCE((
+      SELECT MAX(CASE
+               WHEN ra.type = 'visit' AND ra.answered THEN 3
+               WHEN ra.type = 'schedule'              THEN 2
+               WHEN ra.answered                       THEN 1
+               ELSE 0
+             END)
+        FROM appointments ra
+       WHERE ra.deal_id = ${alias}.id
+    ), 0),
+    CASE WHEN EXISTS (SELECT 1 FROM proposals rp WHERE rp.deal_id = ${alias}.id) THEN 4 ELSE 0 END,
+    CASE WHEN EXISTS (
+      SELECT 1 FROM sales rs
+       WHERE rs.deal_id = ${alias}.id
+         AND COALESCE(rs.status, '') NOT IN ('rejected', 'cancelled')
+    ) THEN 5 ELSE 0 END
+  )`
+
+/** Negócio ainda em aberto (nem vendido, nem descartado). */
+const OPEN_DEAL_SQL = (alias: string) =>
+  `(${alias}.status IS DISTINCT FROM 'sold' AND COALESCE(${alias}.status, '') NOT LIKE 'discarded%')`
+
+/** Existe alguma próxima ação marcada para o negócio (follow-up, agendamento ou evento futuro). */
+const HAS_NEXT_ACTION_SQL = (alias: string) => `(
+  EXISTS (
+    SELECT 1 FROM follow_ups f
+      JOIN appointments fa ON fa.id = f.appointment_id
+     WHERE fa.deal_id = ${alias}.id AND NOT COALESCE(f.completed, false)
+  )
+  OR EXISTS (
+    SELECT 1 FROM appointments sa
+     WHERE sa.deal_id = ${alias}.id AND sa.type = 'schedule'
+       AND sa.scheduled_datetime > (now() AT TIME ZONE 'UTC')
+  )
+  OR EXISTS (
+    SELECT 1 FROM calendar_events ce
+     WHERE ce.deal_id = ${alias}.id AND COALESCE(ce.status, 'scheduled') = 'scheduled'
+       AND ce.start_at > (now() AT TIME ZONE 'UTC')
+  )
+)`
+
+export class BiRepository extends BaseRepository {
+  /** Funil por coorte: negócios que ENTRARAM no período e até onde chegaram. */
+  async getFunnel(accountId: number, params: BiPeriodParams): Promise<BiFunnelCounts> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.from, params.to]
+      let userClause = ''
+      if (params.userId) {
+        values.push(params.userId)
+        userClause = ` AND d.user_id = $${values.length}`
+      }
+      const result = await client.query(
+        `WITH reached AS (
+           SELECT ${REACHED_STAGE_SQL('d')} AS stage
+             FROM deals d
+            WHERE d.account_id = $1
+              AND d.origin_date BETWEEN $2::date AND $3::date${userClause}
+         )
+         SELECT
+           COUNT(*)::int                               AS leads,
+           COUNT(*) FILTER (WHERE stage >= 1)::int     AS attended,
+           COUNT(*) FILTER (WHERE stage >= 2)::int     AS scheduled,
+           COUNT(*) FILTER (WHERE stage >= 3)::int     AS visited,
+           COUNT(*) FILTER (WHERE stage >= 4)::int     AS proposals,
+           COUNT(*) FILTER (WHERE stage >= 5)::int     AS sold
+           FROM reached`,
+        values
+      )
+      return result.rows[0]
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
+   * Trabalhos FEITOS no período, com a mesma regra do gráfico de atendimentos:
+   *   - atendimentos = todo atendimento respondido (inclui visita e agendamento)
+   *   - agendamentos = type 'schedule'
+   *   - visitas      = type 'visit' respondida
+   *   - propostas    = proposals pela proposal_date
+   *   - vendas       = sales não recusadas + negócios marcados como vendidos
+   */
+  async getWorkTotals(accountId: number, params: BiPeriodParams): Promise<BiWorkTotals> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.from, params.to, params.timezone]
+      const uid = params.userId ? `$${values.push(params.userId)}` : null
+
+      const result = await client.query(
+        `SELECT
+           (SELECT COUNT(*) FILTER (WHERE a.answered)
+              FROM appointments a
+             WHERE a.account_id = $1${uid ? ` AND a.user_id = ${uid}` : ''}
+               AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+           )::int AS appointments,
+           (SELECT COUNT(*)
+              FROM appointments a
+             WHERE a.account_id = $1${uid ? ` AND a.user_id = ${uid}` : ''}
+               AND a.type = 'schedule'
+               AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+           )::int AS schedules,
+           (SELECT COUNT(*)
+              FROM appointments a
+             WHERE a.account_id = $1${uid ? ` AND a.user_id = ${uid}` : ''}
+               AND a.type = 'visit' AND a.answered
+               AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+           )::int AS visits,
+           (SELECT COUNT(*)
+              FROM proposals p
+             WHERE p.account_id = $1${uid ? ` AND p.user_id = ${uid}` : ''}
+               AND COALESCE(p.proposal_date, timezone($4, p.created_at AT TIME ZONE 'UTC')::date)
+                   BETWEEN $2::date AND $3::date
+           )::int AS proposals,
+           (SELECT COUNT(*) FROM (
+              SELECT COALESCE(s.deal_id, -s.id) AS k
+                FROM sales s
+               WHERE s.account_id = $1${uid ? ` AND s.seller_user_id = ${uid}` : ''}
+                 AND COALESCE(s.status, '') NOT IN ('rejected', 'cancelled')
+                 AND COALESCE(s.sale_date, timezone($4, s.created_at AT TIME ZONE 'UTC')::date)
+                     BETWEEN $2::date AND $3::date
+              UNION
+              SELECT d.id AS k
+                FROM deals d
+               WHERE d.account_id = $1${uid ? ` AND d.user_id = ${uid}` : ''}
+                 AND d.status = 'sold'
+                 AND timezone($4, COALESCE(d.status_changed_at, d.updated_at) AT TIME ZONE 'UTC')::date
+                     BETWEEN $2::date AND $3::date
+            ) v)::int AS sales`,
+        values
+      )
+      return result.rows[0]
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /** Novos negócios do período agrupados pela origem do cliente. */
+  async getOrigins(accountId: number, params: BiPeriodParams): Promise<BiOriginRow[]> {
+    const client = await this.getClient()
+    try {
+      const values: any[] = [accountId, params.from, params.to]
+      let userClause = ''
+      if (params.userId) {
+        values.push(params.userId)
+        userClause = ` AND d.user_id = $${values.length}`
+      }
+      const result = await client.query(
+        `SELECT COALESCE(NULLIF(d.client_origin, ''), 'unknown') AS origin,
+                COUNT(*)::int                                    AS leads,
+                COUNT(*) FILTER (WHERE d.status = 'sold')::int   AS sold
+           FROM deals d
+          WHERE d.account_id = $1
+            AND d.origin_date BETWEEN $2::date AND $3::date${userClause}
+          GROUP BY 1
+          ORDER BY leads DESC, origin`,
+        values
+      )
+      return result.rows
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /** Total de novos negócios num intervalo (usado para comparar com o período anterior). */
+  async countNewDeals(accountId: number, params: BiPeriodParams): Promise<number> {
+    const client = await this.getClient()
+    try {
+      const values: any[] = [accountId, params.from, params.to]
+      let userClause = ''
+      if (params.userId) {
+        values.push(params.userId)
+        userClause = ` AND user_id = $${values.length}`
+      }
+      const result = await client.query(
+        `SELECT COUNT(*)::int AS n FROM deals
+          WHERE account_id = $1 AND origin_date BETWEEN $2::date AND $3::date${userClause}`,
+        values
+      )
+      return result.rows[0]?.n ?? 0
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
+   * SLA de cadência — leads online (client_origin='online_lead') que entraram
+   * no período: quantos dias levaram até o primeiro atendimento RESPONDIDO.
+   * O prazo é o mesmo da regra de cadência do BRM: 8 dias em carteira.
+   */
+  async getCadence(accountId: number, params: BiPeriodParams, slaDays: number): Promise<BiCadenceRow> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.from, params.to, params.timezone, slaDays]
+      let userClause = ''
+      if (params.userId) {
+        values.push(params.userId)
+        userClause = ` AND d.user_id = $${values.length}`
+      }
+      const result = await client.query(
+        `WITH today AS (
+           SELECT timezone($4, now())::date AS today_date
+         ),
+         leads AS (
+           SELECT d.id, d.origin_date, d.status,
+                  ((SELECT today_date FROM today) - d.origin_date) AS days_in_wallet,
+                  (SELECT MIN(timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date)
+                     FROM appointments a
+                    WHERE a.deal_id = d.id AND a.answered) AS first_answer
+             FROM deals d
+            WHERE d.account_id = $1
+              AND d.client_origin = 'online_lead'
+              AND d.origin_date BETWEEN $2::date AND $3::date${userClause}
+         ),
+         classified AS (
+           SELECT *,
+                  CASE WHEN first_answer IS NULL THEN NULL
+                       ELSE GREATEST(first_answer - origin_date, 0) END AS days_to_answer
+             FROM leads
+         ),
+         overdue AS (
+           SELECT COUNT(*)::int AS n FROM (
+             SELECT d.id
+               FROM deals d
+               LEFT JOIN appointments a ON a.deal_id = d.id
+              WHERE d.account_id = $1
+                AND d.client_origin = 'online_lead'
+                AND d.origin_date IS NOT NULL
+                AND ((SELECT today_date FROM today) - d.origin_date) BETWEEN 0 AND $5${userClause}
+              GROUP BY d.id, d.origin_date
+             HAVING COALESCE(SUM(CASE WHEN a.answered = true  THEN 1 ELSE 0 END), 0) = 0
+                AND COALESCE(SUM(CASE WHEN a.answered = false THEN 1 ELSE 0 END), 0)
+                    < ((SELECT today_date FROM today) - d.origin_date)
+           ) x
+         )
+         SELECT
+           COUNT(*)::int                                                                   AS total,
+           COUNT(*) FILTER (WHERE days_to_answer IS NOT NULL)::int                         AS answered,
+           COUNT(*) FILTER (WHERE days_to_answer IS NULL AND days_in_wallet <= $5
+                              AND COALESCE(status, '') NOT LIKE 'discarded%')::int         AS in_cadence,
+           COUNT(*) FILTER (WHERE days_to_answer IS NULL AND (days_in_wallet > $5
+                              OR COALESCE(status, '') LIKE 'discarded%'))::int             AS no_return,
+           COUNT(*) FILTER (WHERE days_to_answer BETWEEN 0 AND 2)::int                     AS d0_2,
+           COUNT(*) FILTER (WHERE days_to_answer BETWEEN 3 AND 5)::int                     AS d3_5,
+           COUNT(*) FILTER (WHERE days_to_answer BETWEEN 6 AND $5)::int                    AS d6_sla,
+           COUNT(*) FILTER (WHERE days_to_answer BETWEEN $5 + 1 AND 14)::int               AS dsla_14,
+           COUNT(*) FILTER (WHERE days_to_answer >= 15)::int                               AS d15_plus,
+           ROUND(AVG(days_to_answer)::numeric, 1)                                          AS avg_days,
+           (SELECT n FROM overdue)                                                         AS overdue_now
+           FROM classified`,
+        values
+      )
+      const row = result.rows[0]
+      return { ...row, avg_days: row.avg_days === null ? null : Number(row.avg_days) }
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
+   * Secretaria: IA de pré-atendimento (usuário virtual do agente) e SDRs
+   * (role 'sdr'). Sempre na visão da conta inteira.
+   */
+  async getSecretary(accountId: number, params: BiPeriodParams): Promise<BiSecretaryRow> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.from, params.to, params.timezone]
+      const result = await client.query(
+        `WITH cfg AS (
+           SELECT enabled, agent_user_id, agent_name
+             FROM ai_agent_configs WHERE account_id = $1
+         ),
+         sdr AS (
+           SELECT id FROM users
+            WHERE account_id = $1 AND role = 'sdr' AND COALESCE(active, true)
+         ),
+         convs AS (
+           SELECT c.id, c.owner_user_id, c.ai_managed, c.ai_handoff_at,
+                  (c.ai_managed OR c.ai_handoff_at IS NOT NULL
+                     OR c.owner_user_id = (SELECT agent_user_id FROM cfg)) AS by_ai,
+                  (c.owner_user_id IN (SELECT id FROM sdr)) AS by_sdr
+             FROM conversations c
+            WHERE c.account_id = $1
+              AND timezone($4, c.created_at AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+         ),
+         first_reply AS (
+           SELECT cv.id, cv.by_ai, cv.by_sdr,
+                  EXTRACT(EPOCH FROM (
+                    (SELECT MIN(mo.sent_at) FROM messages mo
+                      WHERE mo.conversation_id = cv.id AND mo.direction = 'outbound'
+                        AND mo.sent_at >= fi.first_in)
+                    - fi.first_in
+                  )) AS seconds
+             FROM convs cv
+             CROSS JOIN LATERAL (
+               SELECT MIN(mi.sent_at) AS first_in FROM messages mi
+                WHERE mi.conversation_id = cv.id AND mi.direction = 'inbound'
+             ) fi
+            WHERE fi.first_in IS NOT NULL
+         ),
+         sched AS (
+           SELECT a.user_id
+             FROM appointments a
+            WHERE a.account_id = $1 AND a.type = 'schedule'
+              AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+         )
+         SELECT
+           COALESCE((SELECT enabled FROM cfg), false)                                   AS ai_enabled,
+           (SELECT agent_name FROM cfg)                                                  AS ai_name,
+           (SELECT COUNT(*) FROM convs WHERE by_ai)::int                                 AS ai_conversations,
+           (SELECT COUNT(*) FROM convs
+             WHERE by_ai AND ai_handoff_at IS NOT NULL)::int                             AS ai_handoffs,
+           (SELECT ROUND(AVG(seconds)) FROM first_reply WHERE by_ai AND seconds IS NOT NULL)::int
+                                                                                         AS ai_first_reply_sec,
+           (SELECT COUNT(*) FROM sched
+             WHERE user_id = (SELECT agent_user_id FROM cfg))::int                       AS ai_schedules,
+           (SELECT COUNT(*) FROM sdr)::int                                               AS sdr_users,
+           (SELECT COUNT(*) FROM convs WHERE by_sdr)::int                                AS sdr_conversations,
+           (SELECT COUNT(*) FROM appointments a
+             WHERE a.account_id = $1 AND a.answered AND a.user_id IN (SELECT id FROM sdr)
+               AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+           )::int                                                                        AS sdr_appointments,
+           (SELECT ROUND(AVG(seconds)) FROM first_reply WHERE by_sdr AND seconds IS NOT NULL)::int
+                                                                                         AS sdr_first_reply_sec,
+           (SELECT COUNT(*) FROM sched WHERE user_id IN (SELECT id FROM sdr))::int       AS sdr_schedules,
+           (SELECT COUNT(*) FROM deal_transfers t
+             WHERE t.account_id = $1 AND t.from_user_id IN (SELECT id FROM sdr)
+               AND timezone($4, t.created_at AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+           )::int                                                                        AS sdr_transfers,
+           (SELECT COUNT(*) FROM sched)::int                                             AS schedules_total`,
+        values
+      )
+      return result.rows[0]
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /** Agenda dos próximos dias: agendamentos com clientes + eventos do calendário. */
+  async getAgenda(
+    accountId: number,
+    params: { start: string; end: string; timezone: string; userId?: number }
+  ): Promise<BiAgendaItemRow[]> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.start, params.end, params.timezone]
+      let apptUser = ''
+      let eventUser = ''
+      if (params.userId) {
+        values.push(params.userId)
+        apptUser = ` AND a.user_id = $${values.length}`
+        eventUser = ` AND e.user_id = $${values.length}`
+      }
+      const result = await client.query(
+        `SELECT * FROM (
+           SELECT 'schedule'::text                                             AS kind,
+                  a.id,
+                  COALESCE(NULLIF(a.client, ''), 'Cliente')                    AS title,
+                  a.schedule_action                                            AS detail,
+                  a.property_name                                              AS place,
+                  u.name                                                       AS user_name,
+                  to_char(timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI') AS local_at,
+                  false                                                        AS all_day
+             FROM appointments a
+             LEFT JOIN users u ON u.id = a.user_id
+            WHERE a.account_id = $1 AND a.type = 'schedule'${apptUser}
+              AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+           UNION ALL
+           SELECT 'event'::text,
+                  e.id,
+                  e.title,
+                  e.description,
+                  e.location,
+                  u.name,
+                  CASE WHEN e.all_day THEN to_char(e.start_at, 'YYYY-MM-DD"T"00:00')
+                       ELSE to_char(timezone($4, e.start_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI') END,
+                  COALESCE(e.all_day, false)
+             FROM calendar_events e
+             LEFT JOIN users u ON u.id = e.user_id
+            WHERE e.account_id = $1${eventUser}
+              AND COALESCE(e.status, 'scheduled') <> 'cancelled'
+              AND (CASE WHEN e.all_day THEN e.start_at::date
+                        ELSE timezone($4, e.start_at AT TIME ZONE 'UTC')::date END)
+                  BETWEEN $2::date AND $3::date
+         ) x
+         ORDER BY local_at, kind
+         LIMIT 80`,
+        values
+      )
+      return result.rows
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /** Propostas mais recentes do período. */
+  async getRecentProposals(accountId: number, params: BiPeriodParams, limit = 5): Promise<BiRecentProposalRow[]> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.from, params.to, params.timezone, limit]
+      let userClause = ''
+      if (params.userId) {
+        values.push(params.userId)
+        userClause = ` AND p.user_id = $${values.length}`
+      }
+      const result = await client.query(
+        `SELECT p.id, p.deal_id, p.status,
+                p.proposal_value::float8                     AS value,
+                to_char(COALESCE(p.proposal_date, timezone($4, p.created_at AT TIME ZONE 'UTC')::date), 'YYYY-MM-DD') AS date,
+                d.client, d.property_name,
+                u.name                                       AS user_name
+           FROM proposals p
+           LEFT JOIN deals d ON d.id = p.deal_id
+           LEFT JOIN users u ON u.id = p.user_id
+          WHERE p.account_id = $1${userClause}
+            AND COALESCE(p.proposal_date, timezone($4, p.created_at AT TIME ZONE 'UTC')::date)
+                BETWEEN $2::date AND $3::date
+          ORDER BY COALESCE(p.proposal_date, p.created_at::date) DESC, p.created_at DESC
+          LIMIT $5`,
+        values
+      )
+      return result.rows
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /** Visitas realizadas mais recentes do período e a situação atual do negócio. */
+  async getRecentVisits(accountId: number, params: BiPeriodParams, limit = 5): Promise<BiRecentVisitRow[]> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.from, params.to, params.timezone, limit]
+      let userClause = ''
+      if (params.userId) {
+        values.push(params.userId)
+        userClause = ` AND a.user_id = $${values.length}`
+      }
+      const result = await client.query(
+        `SELECT a.id, a.deal_id,
+                COALESCE(NULLIF(a.client, ''), d.client)         AS client,
+                COALESCE(NULLIF(a.property_name, ''), d.property_name) AS property_name,
+                to_char(timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI') AS local_at,
+                u.name                                           AS user_name,
+                d.status                                         AS deal_status
+           FROM appointments a
+           LEFT JOIN deals d ON d.id = a.deal_id
+           LEFT JOIN users u ON u.id = a.user_id
+          WHERE a.account_id = $1 AND a.type = 'visit' AND a.answered${userClause}
+            AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
+          ORDER BY a.scheduled_datetime DESC
+          LIMIT $5`,
+        values
+      )
+      return result.rows
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
+   * Jornada dos clientes que CHEGARAM no período (negócios pela origin_date):
+   * quem atende, até onde foi, o último contato e a próxima ação marcada.
+   * Conta tudo do período primeiro e só "enriquece" a página pedida.
+   */
+  async getJourney(
+    accountId: number,
+    params: BiPeriodParams & {
+      onlyWithoutAction: boolean
+      search?: string
+      limit: number
+      offset: number
+    }
+  ): Promise<{ total: number; without_action: number; rows: BiJourneyRow[] }> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.from, params.to, params.timezone]
+      const filters: string[] = []
+      if (params.userId) {
+        values.push(params.userId)
+        filters.push(`d.user_id = $${values.length}`)
+      }
+      if (params.search) {
+        const escaped = params.search.replace(/[\\%_]/g, (c) => `\\${c}`)
+        values.push(`%${escaped}%`)
+        filters.push(`(d.client ILIKE $${values.length} OR u.name ILIKE $${values.length})`)
+      }
+      const extra = filters.length ? ` AND ${filters.join(' AND ')}` : ''
+      values.push(params.onlyWithoutAction)
+      const onlyIdx = values.length
+      values.push(params.limit)
+      const limitIdx = values.length
+      values.push(params.offset)
+      const offsetIdx = values.length
+
+      const result = await client.query(
+        `WITH base AS (
+           SELECT d.id, d.client, d.client_origin, d.origin_date, d.status, d.property_name,
+                  u.name AS owner_name,
+                  ${OPEN_DEAL_SQL('d')} AS is_open,
+                  ${HAS_NEXT_ACTION_SQL('d')} AS has_action
+             FROM deals d
+             LEFT JOIN users u ON u.id = d.user_id
+            WHERE d.account_id = $1
+              AND d.origin_date BETWEEN $2::date AND $3::date${extra}
+         ),
+         counts AS (
+           SELECT COUNT(*)::int AS total,
+                  COUNT(*) FILTER (WHERE is_open AND NOT has_action)::int AS without_action
+             FROM base
+         ),
+         page AS (
+           SELECT * FROM base
+            WHERE NOT $${onlyIdx}::boolean OR (is_open AND NOT has_action)
+            ORDER BY origin_date DESC, id DESC
+            LIMIT $${limitIdx} OFFSET $${offsetIdx}
+         ),
+         enriched AS (
+           SELECT p.id, p.client, p.client_origin, p.status, p.property_name, p.owner_name, p.is_open,
+                  to_char(p.origin_date, 'YYYY-MM-DD') AS arrived_on,
+                  ${REACHED_STAGE_SQL('p')} AS reached,
+                  (SELECT json_build_object(
+                            'type', a.type,
+                            'answered', a.answered,
+                            'at', to_char(timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI'),
+                            'description', LEFT(a.description, 160))
+                     FROM appointments a
+                    WHERE a.deal_id = p.id
+                      AND a.scheduled_datetime <= (now() AT TIME ZONE 'UTC')
+                    ORDER BY a.scheduled_datetime DESC
+                    LIMIT 1) AS last_activity,
+                  (SELECT json_build_object('name', fu.name, 'role', fu.role)
+                     FROM deal_transfers t
+                     LEFT JOIN users fu ON fu.id = t.from_user_id
+                    WHERE t.deal_id = p.id
+                    ORDER BY t.created_at ASC
+                    LIMIT 1) AS first_transfer,
+                  (SELECT json_build_object('kind', x.kind, 'label', x.label, 'at', to_char(x.at, 'YYYY-MM-DD"T"HH24:MI'), 'all_day', x.all_day)
+                     FROM (
+                       SELECT 'followup'::text AS kind, f.next_action AS label,
+                              f.next_action_date::timestamp AS at, true AS all_day
+                         FROM follow_ups f
+                         JOIN appointments fa ON fa.id = f.appointment_id
+                        WHERE fa.deal_id = p.id AND NOT COALESCE(f.completed, false)
+                       UNION ALL
+                       SELECT 'schedule', COALESCE(sa.schedule_action, 'schedule'),
+                              timezone($4, sa.scheduled_datetime AT TIME ZONE 'UTC'), false
+                         FROM appointments sa
+                        WHERE sa.deal_id = p.id AND sa.type = 'schedule'
+                          AND sa.scheduled_datetime > (now() AT TIME ZONE 'UTC')
+                       UNION ALL
+                       SELECT 'event', ce.title,
+                              CASE WHEN ce.all_day THEN ce.start_at
+                                   ELSE timezone($4, ce.start_at AT TIME ZONE 'UTC') END,
+                              COALESCE(ce.all_day, false)
+                         FROM calendar_events ce
+                        WHERE ce.deal_id = p.id AND COALESCE(ce.status, 'scheduled') = 'scheduled'
+                          AND ce.start_at > (now() AT TIME ZONE 'UTC')
+                     ) x
+                    WHERE x.at IS NOT NULL
+                    ORDER BY x.at ASC
+                    LIMIT 1) AS next_action
+             FROM page p
+         )
+         SELECT c.total, c.without_action,
+                COALESCE((SELECT json_agg(e ORDER BY e.arrived_on DESC, e.id DESC) FROM enriched e), '[]'::json) AS rows
+           FROM counts c`,
+        values
+      )
+      const row = result.rows[0]
+      return {
+        total: row?.total ?? 0,
+        without_action: row?.without_action ?? 0,
+        rows: row?.rows ?? [],
+      }
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+}

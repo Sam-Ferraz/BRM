@@ -83,7 +83,7 @@ Fluxo: **Route → Service → Repository → DB**. Serviços recebem repositór
 | Imóveis | `/produtos` | `/api/products` | Catálogo de imóveis com fotos |
 | Vitrine | `/sales-agenda` | `/api/products` (consome o catálogo de imóveis) | Vitrine visual dos imóveis cadastrados |
 | Follow-ups | `/follow-ups` | — | Acompanhamentos |
-| Analytics | `/analytics` | — | Análises avançadas |
+| BI (Painel de Gestão) | `/analytics` | `/api/bi` | Painel de gestão numa página (o BI antigo segue em `/analytics-legacy`) |
 | Configurações | `/configuracoes` | — | Tema, idioma, fuso horário |
 
 ### Rotas de autenticação
@@ -176,6 +176,27 @@ PUBLIC_BASE_URL=https://test.brm.tec.br  # pra Whisper buscar mídia inbound
 **Idempotência:** `conversations.last_summary_at` impede duplicação. Mesmo
 que o cron rode 10x seguidas, só resume quando há mensagens novas após o
 último resumo.
+
+---
+
+## Painel de Gestão (BI)
+
+Página `/analytics` (`src/pages/AnalyticsPage.tsx`, blocos em `src/components/bi/`).
+Tudo segue o mesmo filtro de período (7/30/90 dias/Ano) e corretor (`resolveUserScope`).
+
+**API** (Route → Service → Repository: `bi-routes.ts` → `bi-service.ts` → `bi-repository.ts`):
+- `GET /api/bi/overview?from&to&timezone&userId` — todos os blocos numa chamada
+- `GET /api/bi/journey?from&to&timezone&userId&filter=no_action&search&limit&offset` — janela "Jornada de clientes"
+
+**Regras de cada bloco:**
+- **Funil**: coorte de negócios pela `origin_date`; cada negócio conta na etapa mais avançada que alcançou, pelo status OU por evidência (atendimento respondido → agendamento → visita respondida → proposta → venda). Descartado conta até onde chegou.
+- **Trabalhos**: mesma regra do gráfico antigo (atendimento = qualquer appointment respondido; agendamento = `type='schedule'`; visita = `type='visit'` respondida). Propostas por `proposal_date`; vendas = `sales` não recusadas + deals `sold` por `status_changed_at`. Metas mensais dos usuários rateadas por dia útil (`periodGoal`).
+- **SLA de cadência**: leads `online_lead` do período; dias até o 1º atendimento respondido; prazo = 8 dias (mesma regra do `cadence-indicator`).
+- **Secretaria**: IA = conversas do agente (`ai_agent_configs.agent_user_id`, `ai_managed`, `ai_handoff_at`); SDR = usuários `role='sdr'` (repasse = `deal_transfers`). Sempre visão da conta.
+- **Agenda**: próximos 7 dias de `appointments type='schedule'` + `calendar_events`; aniversário/premiação/convenção são classificados pelo título (não há categoria gravada).
+- **Jornada**: negócios que chegaram no período; próxima ação = follow-up pendente, agendamento futuro ou evento futuro do negócio (o mais próximo).
+
+Testes: `server/__tests__/services/bi-service.test.ts`.
 
 ---
 
