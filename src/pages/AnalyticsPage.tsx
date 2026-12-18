@@ -18,6 +18,7 @@ import {
   computePresetRange,
   toIsoDate,
 } from "@/components/analytics/date-range-filter"
+import { UserFilter, UserFilterValue } from "@/components/analytics/user-filter"
 
 const formatAppointmentAnalytics = (analytics: AppointmentAnalytics[], t: any) => {
   return analytics.map(item => ({
@@ -163,6 +164,11 @@ export default function AnalyticsPage() {
   const [funnelDateRange, setFunnelDateRange] = useState<DateRangeValue>({ preset: "allTime" })
   const [appointmentsDateRange, setAppointmentsDateRange] = useState<DateRangeValue>(initialAppointmentsRange)
 
+  // Filtro por corretor — vale pra TODOS os gráficos da página de uma vez.
+  // Começa em "all" pra manter exatamente o que a página sempre mostrou.
+  const [selectedUser, setSelectedUser] = useState<UserFilterValue>("all")
+  const userIdFilter = selectedUser === "all" ? undefined : selectedUser
+
   const [appointmentAnalytics, setAppointmentAnalytics] = useState<AppointmentAnalytics[]>([])
   const [appointmentAnalyticsByType, setAppointmentAnalyticsByType] = useState<AppointmentAnalyticsByType>({})
   const [funnelData, setFunnelData] = useState<DealFunnelStage[]>([])
@@ -202,6 +208,7 @@ export default function AnalyticsPage() {
                 to: appointmentsToIso,
                 timezone,
                 dateField: 'scheduled_datetime',
+                userId: userIdFilter,
               })
             : Promise.resolve({ data: [] as AppointmentAnalytics[] }),
           appointmentsFromIso && appointmentsToIso
@@ -210,13 +217,14 @@ export default function AnalyticsPage() {
                 to: appointmentsToIso,
                 timezone,
                 dateField: 'scheduled_datetime',
+                userId: userIdFilter,
               })
             : Promise.resolve({ data: {} as AppointmentAnalyticsByType }),
           // Funil: se 'allTime', não manda from/to → backend retorna todos os deals
           api.deals.getFunnel(
             funnelFromIso && funnelToIso
-              ? { from: funnelFromIso, to: funnelToIso, timezone, dateField: 'origin_date' }
-              : { timezone, dateField: 'origin_date' }
+              ? { from: funnelFromIso, to: funnelToIso, timezone, dateField: 'origin_date', userId: userIdFilter }
+              : { timezone, dateField: 'origin_date', userId: userIdFilter }
           ),
           // Últimas 15 propostas (ordenadas por data desc)
           api.proposals.getAll({ sortBy: 'proposal_date', sortOrder: 'desc' }),
@@ -246,7 +254,7 @@ export default function AnalyticsPage() {
     }
 
     fetchData()
-  }, [timezone, funnelFromIso, funnelToIso, appointmentsFromIso, appointmentsToIso])
+  }, [timezone, funnelFromIso, funnelToIso, appointmentsFromIso, appointmentsToIso, userIdFilter])
 
   if (initialLoading) {
     return (
@@ -305,10 +313,19 @@ export default function AnalyticsPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-8">
-          <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
-            <BarChart3 className="w-5 h-5" />
-            Business Intelligence
-          </h2>
+          {/* O filtro de corretor fica no topo, sozinho, porque vale pra
+              TODOS os gráficos abaixo — diferente dos filtros de período,
+              que são por seção. */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
+              <BarChart3 className="w-5 h-5" />
+              Business Intelligence
+            </h2>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">Corretor</span>
+              <UserFilter value={selectedUser} onChange={setSelectedUser} />
+            </div>
+          </div>
 
           {refetching && (
             <p className="text-xs text-muted-foreground/70">{t('loading')}…</p>
@@ -344,7 +361,7 @@ export default function AnalyticsPage() {
 
             {/* Radar: Performance x Tipo de Origem — comparação de estágios do funil
                 por origem do cliente (Lead Online, Indicação, Plantão etc). */}
-            <PerformanceByOriginRadar />
+            <PerformanceByOriginRadar userId={userIdFilter} />
           </section>
 
           {/* === APPOINTMENTS SECTION === */}

@@ -10,7 +10,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import { Pencil, ChevronDown, User, Package, Inbox } from "lucide-react"
+import { Pencil, ChevronDown, User, Package, Inbox, Clock } from "lucide-react"
 import { api, type Deal, type DealLabel, type LeadWithDetails } from "@/lib/api-client"
 import { useAccount } from "@/hooks/use-account"
 
@@ -589,6 +589,61 @@ export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange }: D
 // DealCard — card compacto dentro da coluna Kanban
 // -----------------------------------------------------------------------------
 
+/**
+ * Etapas terminais: depois de vendido ou descartado o negócio não está mais
+ * "parado esperando ação", está encerrado. Contar dias ali vira ruído — todo
+ * card antigo ficaria vermelho pra sempre sem significar nada.
+ */
+const TERMINAL_STATUSES: Deal["status"][] = [
+  "sold",
+  "discarded_no_profile",
+  "discarded_no_interest",
+  "discarded_competitor",
+  "discarded_error",
+]
+
+/**
+ * Há quantos dias o negócio está na etapa atual.
+ *
+ * Conta dias de CALENDÁRIO, não períodos de 24h: um negócio movido ontem às
+ * 23h aparece como "1 dia" hoje de manhã, que é como a pessoa enxerga. Com
+ * diferença bruta de horas daria "0" e pareceria que não saiu do lugar.
+ *
+ * Retorna null quando não há como saber (negócio terminal, ou sem
+ * status_changed_at — o que só acontece se a migration não rodou).
+ */
+function daysInStage(deal: Deal): number | null {
+  if (!deal.status_changed_at) return null
+  if (TERMINAL_STATUSES.includes(deal.status)) return null
+
+  const entrada = new Date(deal.status_changed_at)
+  if (Number.isNaN(entrada.getTime())) return null
+
+  const inicioEntrada = new Date(entrada.getFullYear(), entrada.getMonth(), entrada.getDate())
+  const agora = new Date()
+  const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())
+
+  const dias = Math.round((inicioHoje.getTime() - inicioEntrada.getTime()) / 86_400_000)
+  // Relógio do cliente adiantado / data futura no banco não deve virar negativo
+  return dias < 0 ? 0 : dias
+}
+
+/**
+ * Cor do selo. Os cortes (15 e 30 dias) são um palpite razoável pro ciclo
+ * imobiliário e ficam fáceis de ajustar aqui num lugar só.
+ */
+function stageAgeTone(dias: number): string {
+  if (dias >= 30) return "border-red-500 bg-red-50 text-red-700"
+  if (dias >= 15) return "border-amber-500 bg-amber-50 text-amber-700"
+  return "border-border text-muted-foreground"
+}
+
+function stageAgeLabel(dias: number): string {
+  if (dias === 0) return "hoje"
+  if (dias === 1) return "1 dia"
+  return `${dias} dias`
+}
+
 interface DealCardProps {
   deal: Deal
   isDragging: boolean
@@ -603,6 +658,7 @@ interface DealCardProps {
 function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, needsCadence, labels = [] }: DealCardProps) {
   // Origem: lead vs manual (heurística — se tem lead_id no futuro, usar aquilo)
   const fromLead = deal.client_origin === "online_lead"
+  const diasNaEtapa = daysInStage(deal)
 
   return (
     <Card
@@ -662,15 +718,33 @@ function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, 
         {deal.client_phone && (
           <div className="truncate">{deal.client_phone}</div>
         )}
-        {needsCadence && (
-          <div className="pt-1">
-            <Badge
-              variant="outline"
-              className="text-[9px] h-4 px-1 border-red-500 bg-red-50 text-red-700 font-semibold"
-              title="Tentativas de atendimento estão abaixo da cadência esperada (menos tentativas do que dias em carteira)."
-            >
-              Cadência
-            </Badge>
+        {(diasNaEtapa !== null || needsCadence) && (
+          <div className="pt-1 flex flex-wrap items-center gap-1">
+            {diasNaEtapa !== null && (
+              <Badge
+                variant="outline"
+                className={`text-[9px] h-4 px-1 font-medium gap-0.5 ${stageAgeTone(diasNaEtapa)}`}
+                title={
+                  diasNaEtapa === 0
+                    ? "Entrou nesta etapa hoje."
+                    : `Está nesta etapa há ${stageAgeLabel(diasNaEtapa)} (desde ${new Date(
+                        deal.status_changed_at as string
+                      ).toLocaleDateString("pt-BR")}).`
+                }
+              >
+                <Clock className="w-2.5 h-2.5" />
+                {stageAgeLabel(diasNaEtapa)}
+              </Badge>
+            )}
+            {needsCadence && (
+              <Badge
+                variant="outline"
+                className="text-[9px] h-4 px-1 border-red-500 bg-red-50 text-red-700 font-semibold"
+                title="Tentativas de atendimento estão abaixo da cadência esperada (menos tentativas do que dias em carteira)."
+              >
+                Cadência
+              </Badge>
+            )}
           </div>
         )}
       </div>

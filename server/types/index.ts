@@ -165,6 +165,12 @@ export interface Deal {
   // codigo antigo; a migration de seed garante que deals existentes caem
   // no funil 'Principal' da conta.
   pipeline_id?: number | null
+  /**
+   * Quando o `status` mudou pela última vez — base do "X dias nesta etapa"
+   * no card do Kanban. Diferente de `updated_at`, que muda a cada edição
+   * do negócio. Ver V2026_12_18_01.
+   */
+  status_changed_at?: Date | null
   created_at?: Date
   updated_at?: Date
 }

@@ -4,6 +4,7 @@ import path from 'path'
 import fs from 'fs'
 import { AppointmentService } from '../services/index.js'
 import { authenticateToken, requireAccount, AuthenticatedRequest } from '../middleware/auth.js'
+import { resolveUserScope } from '../utils/user-scope.js'
 
 export function createAppointmentRoutes(appointmentService: AppointmentService): Router {
   const router = Router()
@@ -232,7 +233,8 @@ export function createAppointmentRoutes(appointmentService: AppointmentService):
         from: req.query.from,
         to: req.query.to,
         timezone,
-        dateField
+        dateField,
+        userId: resolveUserScope(req.query.userId, req.user!)
       })
       res.json(result)
     } catch (error) {
@@ -254,7 +256,8 @@ export function createAppointmentRoutes(appointmentService: AppointmentService):
         from: req.query.from,
         to: req.query.to,
         timezone,
-        dateField
+        dateField,
+        userId: resolveUserScope(req.query.userId, req.user!)
       })
       res.json(result)
     } catch (error) {

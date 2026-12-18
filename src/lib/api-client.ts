@@ -292,6 +292,11 @@ export interface Deal {
   status: 'service' | 'visit_foreseen' | 'visit_done' | 'proposal' | 'contract' | 'sold' | 'discarded_no_profile' | 'discarded_no_interest' | 'discarded_competitor' | 'discarded_error'
   /** Funil ao qual o deal pertence (multi-pipeline). Default: funil 'Principal' da conta. */
   pipeline_id?: number | null
+  /**
+   * Quando o negócio entrou na etapa atual. Alimenta o "X dias nesta etapa"
+   * no card do Kanban. NÃO é updated_at — esse muda a cada edição.
+   */
+  status_changed_at?: string | null
 }
 
 export interface Pipeline {
@@ -744,12 +749,15 @@ export const api = {
       to?: string
       timezone?: string
       dateField?: 'origin_date' | 'created_at'
+      /** Filtro por corretor. Omitido = conta inteira. */
+      userId?: number
     }): Promise<{ data: DealFunnelStage[] }> => {
       const search = new URLSearchParams()
       if (params?.from) search.append('from', params.from)
       if (params?.to) search.append('to', params.to)
       if (params?.timezone) search.append('timezone', params.timezone)
       if (params?.dateField) search.append('dateField', params.dateField)
+      if (params?.userId != null) search.append('userId', String(params.userId))
       const query = search.toString()
       return apiClient.get<{ data: DealFunnelStage[] }>(`/deals/analytics/funnel${query ? `?${query}` : ''}`)
     },
@@ -769,7 +777,10 @@ export const api = {
      * Performance dos Negócios agregados por origem do cliente. Usado pelo
      * radar chart no BI (Business Intelligence).
      */
-    getPerformanceByOrigin: async (): Promise<{
+    getPerformanceByOrigin: async (params?: {
+      /** Filtro por corretor. Omitido = conta inteira. */
+      userId?: number
+    }): Promise<{
       data: Array<{
         origin: string
         service_count: number
@@ -778,7 +789,10 @@ export const api = {
         sale_count: number
       }>
     }> => {
-      return apiClient.get('/deals/analytics/by-origin')
+      const search = new URLSearchParams()
+      if (params?.userId != null) search.append('userId', String(params.userId))
+      const query = search.toString()
+      return apiClient.get(`/deals/analytics/by-origin${query ? `?${query}` : ''}`)
     },
   },
 
@@ -1001,12 +1015,15 @@ export const api = {
       to: string
       timezone?: string
       dateField?: 'scheduled_datetime' | 'created_at'
+      /** Filtro por corretor. Omitido = conta inteira. */
+      userId?: number
     }): Promise<{ data: AppointmentAnalytics[] }> => {
       const params = new URLSearchParams()
       params.append('from', input.from)
       params.append('to', input.to)
       if (input.timezone) params.append('timezone', input.timezone)
       if (input.dateField) params.append('dateField', input.dateField)
+      if (input.userId != null) params.append('userId', String(input.userId))
       return apiClient.get<{ data: AppointmentAnalytics[] }>(`/appointments/analytics/by-date-range?${params.toString()}`)
     },
 
@@ -1015,12 +1032,15 @@ export const api = {
       to: string
       timezone?: string
       dateField?: 'scheduled_datetime' | 'created_at'
+      /** Filtro por corretor. Omitido = conta inteira. */
+      userId?: number
     }): Promise<{ data: AppointmentAnalyticsByType }> => {
       const params = new URLSearchParams()
       params.append('from', input.from)
       params.append('to', input.to)
       if (input.timezone) params.append('timezone', input.timezone)
       if (input.dateField) params.append('dateField', input.dateField)
+      if (input.userId != null) params.append('userId', String(input.userId))
       return apiClient.get<{ data: AppointmentAnalyticsByType }>(`/appointments/analytics/by-type/by-date-range?${params.toString()}`)
     },
 

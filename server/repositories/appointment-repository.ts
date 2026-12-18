@@ -322,10 +322,14 @@ export class AppointmentRepository extends BaseRepository {
       to: string
       timezone: string
       dateField: 'scheduled_datetime' | 'created_at'
+      /** Filtro por corretor do BI. Ausente = conta inteira. */
+      userId?: number
     }
   ): Promise<AppointmentAnalytics[]> {
-    const { from, to, timezone, dateField } = params
+    const { from, to, timezone, dateField, userId } = params
     const safeDateField = dateField === 'created_at' ? 'created_at' : 'scheduled_datetime'
+    // $5 só existe quando há filtro — o CTE abaixo referencia a cláusula pronta
+    const userClause = userId ? ' AND user_id = $5' : ''
 
     const client = await this.getClient()
     try {
@@ -347,7 +351,7 @@ export class AppointmentRepository extends BaseRepository {
             answered,
             COUNT(*) AS count
           FROM appointments
-          WHERE account_id = $4
+          WHERE account_id = $4${userClause}
             AND timezone((SELECT timezone FROM timezone_params), ${safeDateField} AT TIME ZONE 'UTC')::date
             BETWEEN $2::date AND $3::date
           GROUP BY event_date, answered
@@ -362,7 +366,10 @@ export class AppointmentRepository extends BaseRepository {
         ORDER BY ds.date;
       `
 
-      const result = await client.query(query, [timezone, from, to, accountId])
+      const values: any[] = [timezone, from, to, accountId]
+      if (userId) values.push(userId)
+
+      const result = await client.query(query, values)
       return result.rows.map(row => ({
         date: row.date,
         answered: parseInt(row.answered),
@@ -380,10 +387,13 @@ export class AppointmentRepository extends BaseRepository {
       to: string
       timezone: string
       dateField: 'scheduled_datetime' | 'created_at'
+      /** Filtro por corretor do BI. Ausente = conta inteira. */
+      userId?: number
     }
   ): Promise<Record<string, AppointmentAnalytics[]>> {
-    const { from, to, timezone, dateField } = params
+    const { from, to, timezone, dateField, userId } = params
     const safeDateField = dateField === 'created_at' ? 'created_at' : 'scheduled_datetime'
+    const userClause = userId ? ' AND user_id = $5' : ''
 
     const client = await this.getClient()
     try {
@@ -406,7 +416,7 @@ export class AppointmentRepository extends BaseRepository {
             type,
             COUNT(*) AS count
           FROM appointments
-          WHERE account_id = $4
+          WHERE account_id = $4${userClause}
             AND timezone((SELECT timezone FROM timezone_params), ${safeDateField} AT TIME ZONE 'UTC')::date
             BETWEEN $2::date AND $3::date
           GROUP BY event_date, answered, type
@@ -422,7 +432,10 @@ export class AppointmentRepository extends BaseRepository {
         ORDER BY ds.date;
       `
 
-      const result = await client.query(query, [timezone, from, to, accountId])
+      const values: any[] = [timezone, from, to, accountId]
+      if (userId) values.push(userId)
+
+      const result = await client.query(query, values)
 
       const groupedByType: Record<string, AppointmentAnalytics[]> = {}
       result.rows.forEach(row => {

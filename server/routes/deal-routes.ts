@@ -1,6 +1,7 @@
 import { Request, Response, Router } from 'express'
 import { DealService } from '../services/index.js'
 import { authenticateToken, requireAccount, AuthenticatedRequest } from '../middleware/auth.js'
+import { resolveUserScope } from '../utils/user-scope.js'
 
 export function createDealRoutes(dealService: DealService): Router {
   const router = Router()
@@ -64,9 +65,13 @@ export function createDealRoutes(dealService: DealService): Router {
         return
       }
 
+      // Filtro por corretor: independente do período. Por isso o objeto é
+      // montado sempre, e não só quando há from/to.
+      const userId = resolveUserScope(req.query.userId, req.user!)
+
       const result = await dealService.getFunnel(
         accountId,
-        from && to ? { from, to, timezone, dateField } : undefined
+        from && to ? { from, to, timezone, dateField, userId } : { userId }
       )
       res.json(result)
     } catch (error) {
@@ -79,7 +84,8 @@ export function createDealRoutes(dealService: DealService): Router {
   router.get('/analytics/by-origin', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const accountId = req.user!.accountId
-      const result = await dealService.getPerformanceByOrigin(accountId)
+      const userId = resolveUserScope(req.query.userId, req.user!)
+      const result = await dealService.getPerformanceByOrigin(accountId, userId)
       res.json(result)
     } catch (error) {
       console.error('Error in deals by-origin analytics route:', error)

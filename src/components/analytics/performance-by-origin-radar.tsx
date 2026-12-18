@@ -55,7 +55,12 @@ interface RawRow {
   sale_count: number
 }
 
-export function PerformanceByOriginRadar() {
+interface PerformanceByOriginRadarProps {
+  /** Filtro por corretor vindo do BI. undefined = conta inteira. */
+  userId?: number
+}
+
+export function PerformanceByOriginRadar({ userId }: PerformanceByOriginRadarProps = {}) {
   const [rows, setRows] = useState<RawRow[]>([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<Set<SeriesKey>>(
@@ -64,8 +69,11 @@ export function PerformanceByOriginRadar() {
 
   useEffect(() => {
     let cancelled = false
+    // Troca de corretor recarrega: volta pro estado de carregando pra não
+    // exibir o polígono do corretor anterior como se fosse o novo.
+    setLoading(true)
     api.deals
-      .getPerformanceByOrigin()
+      .getPerformanceByOrigin({ userId })
       .then((res) => {
         if (!cancelled) setRows(res.data)
       })
@@ -78,7 +86,7 @@ export function PerformanceByOriginRadar() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [userId])
 
   const chartData = useMemo(() => {
     // Se não há dados, ainda mostramos um polígono com todos os eixos possíveis

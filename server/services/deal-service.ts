@@ -97,6 +97,8 @@ export class DealService {
     to?: string
     timezone?: string
     dateField?: 'origin_date' | 'created_at'
+    /** Filtro por corretor do BI. Ausente = conta inteira. */
+    userId?: number
   }): Promise<{ data: DealFunnelStage[] }> {
     try {
       const stages = await this.dealRepository.getFunnelByStatus(accountId, params)
@@ -110,7 +112,7 @@ export class DealService {
   /**
    * Agregação por origem do cliente pra o gráfico radar no BI.
    */
-  async getPerformanceByOrigin(accountId: number): Promise<{
+  async getPerformanceByOrigin(accountId: number, userId?: number): Promise<{
     data: Array<{
       origin: string
       service_count: number
@@ -120,7 +122,7 @@ export class DealService {
     }>
   }> {
     try {
-      const rows = await this.dealRepository.getPerformanceByOrigin(accountId)
+      const rows = await this.dealRepository.getPerformanceByOrigin(accountId, userId)
       return { data: rows }
     } catch (error) {
       console.error('Error fetching performance by origin:', error)

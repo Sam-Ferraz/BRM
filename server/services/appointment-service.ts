@@ -146,6 +146,8 @@ export class AppointmentService {
       to: string
       timezone: string
       dateField: 'scheduled_datetime' | 'created_at'
+      /** Filtro por corretor do BI. Ausente = conta inteira. */
+      userId?: number
     }
   ): Promise<{ data: AppointmentAnalytics[] }> {
     try {
@@ -164,6 +166,8 @@ export class AppointmentService {
       to: string
       timezone: string
       dateField: 'scheduled_datetime' | 'created_at'
+      /** Filtro por corretor do BI. Ausente = conta inteira. */
+      userId?: number
     }
   ): Promise<{ data: Record<string, AppointmentAnalytics[]> }> {
     try {

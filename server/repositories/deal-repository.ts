@@ -157,8 +157,18 @@ export class DealRepository extends BaseRepository {
   async updateStatus(accountId: number, id: number, status: string): Promise<Deal | null> {
     const client = await this.getClient()
     try {
+      // status_changed_at só avança quando o status REALMENTE muda. O lado
+      // direito do SET enxerga os valores ANTIGOS da linha, então comparar
+      // `status` com $1 aqui compara o que estava gravado com o que chega.
       const result = await client.query(
-        `UPDATE deals SET status = $1, updated_at = NOW() WHERE id = $2 AND account_id = $3 RETURNING *`,
+        `UPDATE deals SET
+           status = $1,
+           status_changed_at = CASE
+             WHEN status IS DISTINCT FROM $1 THEN NOW()
+             ELSE status_changed_at
+           END,
+           updated_at = NOW()
+         WHERE id = $2 AND account_id = $3 RETURNING *`,
         [status, id, accountId]
       )
       return result.rows[0] || null
@@ -184,6 +194,12 @@ export class DealRepository extends BaseRepository {
           gsv = $8,
           property_name = $9,
           status = $10,
+          -- Mesma regra do updateStatus: editar o negócio sem mudar de etapa
+          -- NÃO pode zerar o contador de dias na etapa.
+          status_changed_at = CASE
+            WHEN status IS DISTINCT FROM $10 THEN CURRENT_TIMESTAMP
+            ELSE status_changed_at
+          END,
           pipeline_id = COALESCE($11, pipeline_id),
           updated_at = CURRENT_TIMESTAMP
         WHERE id = $12 AND account_id = $13 RETURNING *`,
@@ -371,6 +387,8 @@ export class DealRepository extends BaseRepository {
     to?: string
     timezone?: string
     dateField?: 'origin_date' | 'created_at'
+    /** Filtro "por corretor" do BI. Ausente = conta inteira (padrão histórico). */
+    userId?: number
   }): Promise<DealFunnelStage[]> {
     const client = await this.getClient()
     try {
@@ -379,6 +397,12 @@ export class DealRepository extends BaseRepository {
       const conditions: string[] = ['status IS NOT NULL', 'account_id = $1']
       const values: any[] = [accountId]
       let p = 2
+
+      if (params?.userId) {
+        conditions.push(`user_id = $${p}`)
+        values.push(params.userId)
+        p++
+      }
 
       if (params?.from && params?.to) {
         const dateField = params.dateField === 'created_at' ? 'created_at' : 'origin_date'
@@ -425,7 +449,7 @@ export class DealRepository extends BaseRepository {
    * selecionados). Sem filtro de período por enquanto — vai ler tudo do
    * account atual, o front só precisa dessa foto agregada.
    */
-  async getPerformanceByOrigin(accountId: number): Promise<Array<{
+  async getPerformanceByOrigin(accountId: number, userId?: number): Promise<Array<{
     origin: string
     service_count: number
     visit_count: number
@@ -434,6 +458,13 @@ export class DealRepository extends BaseRepository {
   }>> {
     const client = await this.getClient()
     try {
+      const values: any[] = [accountId]
+      let userClause = ''
+      if (userId) {
+        values.push(userId)
+        userClause = ` AND user_id = $${values.length}`
+      }
+
       const query = `
         SELECT
           COALESCE(client_origin::text, 'unknown') AS origin,
@@ -442,11 +473,11 @@ export class DealRepository extends BaseRepository {
           COUNT(*) FILTER (WHERE status = 'proposal')::int AS proposal_count,
           COUNT(*) FILTER (WHERE status = 'sold')::int AS sale_count
         FROM deals
-        WHERE account_id = $1
+        WHERE account_id = $1${userClause}
         GROUP BY 1
         ORDER BY 1
       `
-      const result = await client.query(query, [accountId])
+      const result = await client.query(query, values)
       return result.rows
     } finally {
       this.releaseClient(client)
