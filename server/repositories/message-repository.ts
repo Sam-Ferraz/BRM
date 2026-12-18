@@ -10,12 +10,22 @@ export class MessageRepository extends BaseRepository {
   async findByConversation(accountId: number, conversationId: number, limit = 200): Promise<Message[]> {
     const client = await this.getClient()
     try {
+      // O LIMIT precisa cair sobre as mensagens MAIS RECENTES, não as mais
+      // antigas. Com `ORDER BY sent_at ASC LIMIT 200` direto, uma conversa com
+      // mais de 200 mensagens mostrava só o começo do histórico e TUDO que
+      // chegou depois sumia da tela — inclusive as ligações registradas.
+      //
+      // Daí a subquery: DESC pra escolher as últimas, ASC por fora pra
+      // entregar em ordem cronológica, que é como a conversa é desenhada.
       const result = await client.query(
-        `SELECT * FROM messages
-         WHERE conversation_id = $1
-           AND account_id = $2
-         ORDER BY sent_at ASC, id ASC
-         LIMIT $3`,
+        `SELECT * FROM (
+           SELECT * FROM messages
+            WHERE conversation_id = $1
+              AND account_id = $2
+            ORDER BY sent_at DESC, id DESC
+            LIMIT $3
+         ) ultimas
+         ORDER BY sent_at ASC, id ASC`,
         [conversationId, accountId, limit]
       )
       return result.rows
