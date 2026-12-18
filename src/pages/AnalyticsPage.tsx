@@ -485,10 +485,11 @@ export default function AnalyticsPage() {
                         <stop offset="100%" stopColor="#c9a227" stopOpacity={0.85} />
                       </linearGradient>
                     </defs>
-                    {/* Legenda customizada via content: mostra so 2 categorias
-                        (Atendimentos e Visitas). O payload prop nao surtiu
-                        efeito com esta versao do recharts, entao renderizo o HTML
-                        direto com content. */}
+                    {/* Legenda customizada via content: agrupa as 5 series do
+                        dataset em 3 categorias (Atendimentos, Agendamentos,
+                        Visitas). O payload prop nao surtiu efeito com esta
+                        versao do recharts, entao renderizo o HTML direto.
+                        A ordem aqui e so da legenda — nao mexe nas barras. */}
                     <Legend
                       verticalAlign="bottom"
                       height={36}
@@ -504,16 +505,16 @@ export default function AnalyticsPage() {
                           <span className="flex items-center gap-2">
                             <span
                               className="w-3 h-3 rounded-full inline-block"
-                              style={{ backgroundColor: '#999999' }}
+                              style={{ backgroundColor: '#c9a227' }}
                             />
-                            <span className="font-medium text-foreground">Visitas</span>
+                            <span className="font-medium text-foreground">Agendamentos</span>
                           </span>
                           <span className="flex items-center gap-2">
                             <span
                               className="w-3 h-3 rounded-full inline-block"
-                              style={{ backgroundColor: '#c9a227' }}
+                              style={{ backgroundColor: '#999999' }}
                             />
-                            <span className="font-medium text-foreground">Agendamentos</span>
+                            <span className="font-medium text-foreground">Visitas</span>
                           </span>
                         </div>
                       )}
