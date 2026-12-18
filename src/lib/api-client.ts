@@ -237,11 +237,23 @@ export interface ManagedUser {
   email: string
   role: ManagedUserRole
   active: boolean
-  /** Meta MENSAL de atendimentos. null = sem meta definida (≠ meta 0). */
+  /**
+   * Metas MENSAIS por métrica. null = sem meta definida (≠ meta 0).
+   * `monthly_goal` é a de ATENDIMENTOS (nome mantido por compatibilidade).
+   */
   monthly_goal?: number | null
+  monthly_goal_schedules?: number | null
+  monthly_goal_visits?: number | null
   last_login_at?: string | null
   created_at?: string
   updated_at?: string
+}
+
+/** Metas MENSAIS somadas do escopo consultado (um corretor ou a equipe). */
+export interface MonthlyGoals {
+  appointments: number
+  schedules: number
+  visits: number
 }
 
 export interface PermissionsMatrix {
@@ -1229,20 +1241,23 @@ export const api = {
         role: ManagedUserRole
         active: boolean
         monthly_goal: number | null
+        monthly_goal_schedules: number | null
+        monthly_goal_visits: number | null
       }>
     ): Promise<{ data: ManagedUser }> => {
       return apiClient.put<{ data: ManagedUser }>(`/user-mgmt/users/${id}`, input)
     },
 
     /**
-     * Soma das metas mensais pro card "Meta" do BI. Sem userId = equipe
-     * ativa da conta. Ao contrário do resto deste bloco, NÃO é admin-only.
+     * Metas mensais somadas, por métrica, pro gráfico do BI. Sem userId =
+     * equipe ativa da conta. Ao contrário do resto deste bloco, NÃO é
+     * admin-only: quem abre o BI precisa dos números.
      */
-    getGoalTotal: async (params?: { userId?: number }): Promise<{ total: number }> => {
+    getGoalTotal: async (params?: { userId?: number }): Promise<MonthlyGoals> => {
       const search = new URLSearchParams()
       if (params?.userId != null) search.append('userId', String(params.userId))
       const query = search.toString()
-      return apiClient.get<{ total: number }>(`/user-mgmt/goal-total${query ? `?${query}` : ''}`)
+      return apiClient.get<MonthlyGoals>(`/user-mgmt/goal-total${query ? `?${query}` : ''}`)
     },
     resetPassword: async (id: number, newPassword: string): Promise<{ success: boolean }> => {
       return apiClient.post<{ success: boolean }>(`/user-mgmt/users/${id}/reset-password`, {

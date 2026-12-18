@@ -93,10 +93,14 @@ export interface ManagedUser {
   role: ManagedUserRole
   active: boolean
   /**
-   * Meta MENSAL de atendimentos do corretor. Alimenta o card "Meta" do BI.
-   * null = sem meta definida (diferente de 0, que é "meta zero").
+   * Metas MENSAIS do corretor, por métrica. Alimentam as barras cinzas do
+   * gráfico do BI. null = sem meta definida (diferente de 0, "meta zero") —
+   * nesse caso a métrica não ganha barra de meta nem percentual.
+   * `monthly_goal` (sem sufixo) é a de ATENDIMENTOS, por compatibilidade.
    */
   monthly_goal?: number | null
+  monthly_goal_schedules?: number | null
+  monthly_goal_visits?: number | null
   last_login_at?: string | null
   created_at?: string
   updated_at?: string

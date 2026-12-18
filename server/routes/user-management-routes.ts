@@ -45,8 +45,8 @@ export function createUserManagementRoutes(
     try {
       const accountId = req.user!.accountId
       const userId = resolveUserScope(req.query.userId, req.user!)
-      const total = await userService.sumMonthlyGoal(accountId, userId)
-      res.json({ total })
+      const totals = await userService.sumMonthlyGoal(accountId, userId)
+      res.json(totals)
     } catch (err) {
       console.error('goal-total error:', err)
       res.status(500).json({ error: 'Internal server error' })
@@ -81,9 +81,13 @@ export function createUserManagementRoutes(
   router.put('/users/:id', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     if (!requireAdmin(req, res)) return
     try {
-      const { name, email, role, active, monthly_goal } = req.body
+      const {
+        name, email, role, active,
+        monthly_goal, monthly_goal_schedules, monthly_goal_visits,
+      } = req.body
       const user = await userService.update(req.user!.userId, parseInt(req.params.id), {
-        name, email, role, active, monthly_goal,
+        name, email, role, active,
+        monthly_goal, monthly_goal_schedules, monthly_goal_visits,
       })
       res.json({ data: user })
     } catch (err) {

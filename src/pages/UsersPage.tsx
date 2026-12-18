@@ -294,6 +294,8 @@ function UserFormDialog({
   // String e não number: o campo vazio precisa significar "sem meta", e
   // number com "" vira NaN no meio do caminho.
   const [monthlyGoal, setMonthlyGoal] = useState("")
+  const [monthlyGoalSchedules, setMonthlyGoalSchedules] = useState("")
+  const [monthlyGoalVisits, setMonthlyGoalVisits] = useState("")
   const [saving, setSaving] = useState(false)
 
   // Seção de permissões
@@ -310,6 +312,8 @@ function UserFormDialog({
       setRole(user.role)
       setActive(user.active)
       setMonthlyGoal(user.monthly_goal != null ? String(user.monthly_goal) : "")
+      setMonthlyGoalSchedules(user.monthly_goal_schedules != null ? String(user.monthly_goal_schedules) : "")
+      setMonthlyGoalVisits(user.monthly_goal_visits != null ? String(user.monthly_goal_visits) : "")
       setPassword("")
     } else {
       setName("")
@@ -318,6 +322,8 @@ function UserFormDialog({
       setRole("broker")
       setActive(true)
       setMonthlyGoal("")
+      setMonthlyGoalSchedules("")
+      setMonthlyGoalVisits("")
     }
     setPendingPerms(new Map())
     setPermView(null)
@@ -410,12 +416,15 @@ function UserFormDialog({
       if (isEditing) {
         // 1. Atualiza dados básicos. Campo de meta vazio = "sem meta" (null),
         // que é diferente de meta 0.
+        const metaOuNull = (v: string) => (v.trim() === "" ? null : Number(v))
         await api.userMgmt.updateUser(user!.id, {
           name,
           email,
           role,
           active,
-          monthly_goal: monthlyGoal.trim() === "" ? null : Number(monthlyGoal),
+          monthly_goal: metaOuNull(monthlyGoal),
+          monthly_goal_schedules: metaOuNull(monthlyGoalSchedules),
+          monthly_goal_visits: metaOuNull(monthlyGoalVisits),
         })
         // 2. Salva overrides se houver mudanças
         if (permDirtyCount > 0) {
@@ -538,24 +547,63 @@ function UserFormDialog({
               </Select>
             </div>
 
-            {/* Meta mensal — só na edição. Na criação o usuário ainda não
+            {/* Metas mensais — só na edição. Na criação o usuário ainda não
                 existe no banco, e o PUT que grava a meta é outro endpoint. */}
             {isEditing && (
-              <div className="space-y-2">
-                <Label htmlFor="user-monthly-goal">Meta mensal de atendimentos</Label>
-                <Input
-                  id="user-monthly-goal"
-                  type="number"
-                  min={0}
-                  step={1}
-                  placeholder="Sem meta"
-                  value={monthlyGoal}
-                  onChange={(e) => setMonthlyGoal(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Aparece no card "Meta" do BI. Em "Todos os corretores", o BI
-                  soma as metas da equipe. Deixe em branco para não definir meta.
-                </p>
+              <div className="space-y-3 pt-4 border-t">
+                <div>
+                  <Label className="text-sm font-medium">Metas mensais</Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Viram as barras cinzas do gráfico do BI. O sistema divide a
+                    meta pelos dias úteis do mês para chegar à meta de cada dia.
+                    Em branco = sem meta (a métrica fica sem barra cinza e sem
+                    percentual).
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="user-goal-appointments" className="text-xs">
+                      Atendimentos
+                    </Label>
+                    <Input
+                      id="user-goal-appointments"
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="—"
+                      value={monthlyGoal}
+                      onChange={(e) => setMonthlyGoal(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="user-goal-schedules" className="text-xs">
+                      Agendamentos
+                    </Label>
+                    <Input
+                      id="user-goal-schedules"
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="—"
+                      value={monthlyGoalSchedules}
+                      onChange={(e) => setMonthlyGoalSchedules(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="user-goal-visits" className="text-xs">
+                      Visitas
+                    </Label>
+                    <Input
+                      id="user-goal-visits"
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="—"
+                      value={monthlyGoalVisits}
+                      onChange={(e) => setMonthlyGoalVisits(e.target.value)}
+                    />
+                  </div>
+                </div>
               </div>
             )}
 

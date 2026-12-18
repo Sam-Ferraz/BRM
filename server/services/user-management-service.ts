@@ -44,6 +44,8 @@ export class UserManagementService {
       role: ManagedUserRole
       active: boolean
       monthly_goal: number | null
+      monthly_goal_schedules: number | null
+      monthly_goal_visits: number | null
     }>
   ): Promise<ManagedUser> {
     const target = await this.repo.findById(targetId)
@@ -55,6 +57,8 @@ export class UserManagementService {
       role: ManagedUserRole
       active: boolean
       monthly_goal: number | null
+      monthly_goal_schedules: number | null
+      monthly_goal_visits: number | null
     }> = {}
     if (input.name !== undefined) {
       const name = input.name?.trim()
@@ -76,16 +80,22 @@ export class UserManagementService {
     }
     if (input.active !== undefined) patch.active = !!input.active
 
+    // Campo vazio na tela chega como null/'' e significa "sem meta" — não é o
+    // mesmo que meta 0, que é uma escolha deliberada do admin.
+    const parseGoal = (raw: unknown, campo: string): number | null => {
+      if (raw === null || raw === '') return null
+      const goal = Number(raw)
+      if (!Number.isInteger(goal) || goal < 0) throw new Error(`${campo} invalid`)
+      return goal
+    }
     if (input.monthly_goal !== undefined) {
-      // Campo vazio na tela chega como null/'' e significa "sem meta" —
-      // não é o mesmo que meta 0, que é uma escolha deliberada do admin.
-      if (input.monthly_goal === null || (input.monthly_goal as unknown) === '') {
-        patch.monthly_goal = null
-      } else {
-        const goal = Number(input.monthly_goal)
-        if (!Number.isInteger(goal) || goal < 0) throw new Error('monthly_goal invalid')
-        patch.monthly_goal = goal
-      }
+      patch.monthly_goal = parseGoal(input.monthly_goal, 'monthly_goal')
+    }
+    if (input.monthly_goal_schedules !== undefined) {
+      patch.monthly_goal_schedules = parseGoal(input.monthly_goal_schedules, 'monthly_goal_schedules')
+    }
+    if (input.monthly_goal_visits !== undefined) {
+      patch.monthly_goal_visits = parseGoal(input.monthly_goal_visits, 'monthly_goal_visits')
     }
 
     await this.assertNotLockingOutAdmins(currentUserId, target, patch)
@@ -99,7 +109,10 @@ export class UserManagementService {
    * Soma das metas mensais pro card "Meta" do BI. Sem userId soma a equipe
    * ativa da conta; com userId devolve a meta daquele corretor.
    */
-  async sumMonthlyGoal(accountId: number, userId?: number): Promise<number> {
+  async sumMonthlyGoal(
+    accountId: number,
+    userId?: number
+  ): Promise<{ appointments: number; schedules: number; visits: number }> {
     return this.repo.sumMonthlyGoal(accountId, userId)
   }
 

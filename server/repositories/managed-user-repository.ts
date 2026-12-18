@@ -19,7 +19,9 @@ export class ManagedUserRepository extends BaseRepository {
     const client = await this.getClient()
     try {
       const result = await client.query<ManagedUser>(
-        `SELECT id, name, email, role, active, monthly_goal, last_login_at, created_at, updated_at
+        `SELECT id, name, email, role, active,
+                monthly_goal, monthly_goal_schedules, monthly_goal_visits,
+                last_login_at, created_at, updated_at
          FROM users ORDER BY active DESC, name ASC`
       )
       return result.rows
@@ -32,7 +34,9 @@ export class ManagedUserRepository extends BaseRepository {
     const client = await this.getClient()
     try {
       const result = await client.query<ManagedUser>(
-        `SELECT id, name, email, role, active, monthly_goal, last_login_at, created_at, updated_at
+        `SELECT id, name, email, role, active,
+                monthly_goal, monthly_goal_schedules, monthly_goal_visits,
+                last_login_at, created_at, updated_at
          FROM users WHERE id = $1`,
         [id]
       )
@@ -46,7 +50,9 @@ export class ManagedUserRepository extends BaseRepository {
     const client = await this.getClient()
     try {
       const result = await client.query<ManagedUser>(
-        `SELECT id, name, email, role, active, monthly_goal, last_login_at, created_at, updated_at
+        `SELECT id, name, email, role, active,
+                monthly_goal, monthly_goal_schedules, monthly_goal_visits,
+                last_login_at, created_at, updated_at
          FROM users WHERE email = $1`,
         [email]
       )
@@ -67,7 +73,9 @@ export class ManagedUserRepository extends BaseRepository {
       const result = await client.query<ManagedUser>(
         `INSERT INTO users (name, email, password_hash, role, active)
          VALUES ($1, $2, $3, $4, TRUE)
-         RETURNING id, name, email, role, active, monthly_goal, last_login_at, created_at, updated_at`,
+         RETURNING id, name, email, role, active,
+                monthly_goal, monthly_goal_schedules, monthly_goal_visits,
+                last_login_at, created_at, updated_at`,
         [input.name, input.email, input.passwordHash, input.role]
       )
       return result.rows[0]
@@ -85,6 +93,8 @@ export class ManagedUserRepository extends BaseRepository {
       active: boolean
       /** null limpa a meta ("sem meta"), que é diferente de 0. */
       monthly_goal: number | null
+      monthly_goal_schedules: number | null
+      monthly_goal_visits: number | null
     }>
   ): Promise<ManagedUser | null> {
     const fields: string[] = []
@@ -98,6 +108,14 @@ export class ManagedUserRepository extends BaseRepository {
       fields.push(`monthly_goal = $${idx++}`)
       values.push(input.monthly_goal)
     }
+    if (input.monthly_goal_schedules !== undefined) {
+      fields.push(`monthly_goal_schedules = $${idx++}`)
+      values.push(input.monthly_goal_schedules)
+    }
+    if (input.monthly_goal_visits !== undefined) {
+      fields.push(`monthly_goal_visits = $${idx++}`)
+      values.push(input.monthly_goal_visits)
+    }
     if (fields.length === 0) return this.findById(id)
 
     values.push(id)
@@ -106,7 +124,9 @@ export class ManagedUserRepository extends BaseRepository {
       const result = await client.query<ManagedUser>(
         `UPDATE users SET ${fields.join(', ')}, updated_at = NOW()
          WHERE id = $${idx}
-         RETURNING id, name, email, role, active, monthly_goal, last_login_at, created_at, updated_at`,
+         RETURNING id, name, email, role, active,
+                monthly_goal, monthly_goal_schedules, monthly_goal_visits,
+                last_login_at, created_at, updated_at`,
         values
       )
       return result.rows[0] || null
@@ -139,7 +159,10 @@ export class ManagedUserRepository extends BaseRepository {
    * Diferente do resto deste repositório, esta query é escopada por
    * account_id. Ver a nota de multi-tenancy no topo da classe.
    */
-  async sumMonthlyGoal(accountId: number, userId?: number): Promise<number> {
+  async sumMonthlyGoal(
+    accountId: number,
+    userId?: number
+  ): Promise<{ appointments: number; schedules: number; visits: number }> {
     const client = await this.getClient()
     try {
       const values: any[] = [accountId]
@@ -148,11 +171,24 @@ export class ManagedUserRepository extends BaseRepository {
         values.push(userId)
         where = `account_id = $1 AND id = $2`
       }
-      const result = await client.query<{ total: number }>(
-        `SELECT COALESCE(SUM(monthly_goal), 0)::int AS total FROM users WHERE ${where}`,
+      const result = await client.query<{
+        appointments: number
+        schedules: number
+        visits: number
+      }>(
+        `SELECT
+           COALESCE(SUM(monthly_goal), 0)::int           AS appointments,
+           COALESCE(SUM(monthly_goal_schedules), 0)::int AS schedules,
+           COALESCE(SUM(monthly_goal_visits), 0)::int    AS visits
+         FROM users WHERE ${where}`,
         values
       )
-      return result.rows[0]?.total ?? 0
+      const row = result.rows[0]
+      return {
+        appointments: row?.appointments ?? 0,
+        schedules: row?.schedules ?? 0,
+        visits: row?.visits ?? 0,
+      }
     } finally {
       this.releaseClient(client)
     }
