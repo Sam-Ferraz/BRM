@@ -191,9 +191,7 @@ export class MetaOAuthService {
 
     const pages = await this.tokenService.listPagesWithTokens(longToken)
     if (pages.length === 0) {
-      throw new Error(
-        'Nenhuma Página do Facebook foi encontrada nessa conta. Confirme que você é administrador da Página da imobiliária e tente de novo.'
-      )
+      throw new Error(await this.explainNoPages(longToken))
     }
 
     // Guarda o user token pra poder gerar o Page Token na escolha.
@@ -217,6 +215,53 @@ export class MetaOAuthService {
       connected: false,
       pages: pages.map((p) => ({ id: p.id, name: p.name })),
     }
+  }
+
+  /**
+   * /me/accounts voltou vazio. Descobre POR QUÊ antes de falar com o cliente.
+   *
+   * São três causas bem diferentes, e a mensagem genérica ("confirme que você
+   * é administrador") mandava o cliente pro lugar errado em dois dos três
+   * casos:
+   *
+   *   1. pages_show_list NÃO concedida — acontece quando a pessoa não tem
+   *      cargo no App BRM e o app ainda está sem Acesso Avançado. O Facebook
+   *      deixa entrar, mas devolve a permissão recusada em silêncio.
+   *   2. Permissão concedida, porém nenhuma Página marcada na tela de seleção
+   *      do Login para Empresas. Na re-autorização o Facebook NÃO remarca
+   *      sozinho — é o tropeço mais comum de quem já conectou antes.
+   *   3. A conta realmente não administra Página nenhuma (entrou com o perfil
+   *      pessoal errado).
+   *
+   * O log guarda quem autorizou e o que foi concedido — sem token nenhum.
+   */
+  private async explainNoPages(userToken: string): Promise<string> {
+    const diag = await this.tokenService.describeAuthorization(userToken)
+
+    console.warn('[Meta] /me/accounts voltou vazio na conexão:', {
+      fb_user_id: diag.user_id ?? '(desconhecido)',
+      fb_user_name: diag.user_name ?? '(desconhecido)',
+      granted: diag.granted,
+      declined: diag.declined,
+    })
+
+    const quem = diag.user_name ? ` (${diag.user_name})` : ''
+
+    if (!diag.granted.includes('pages_show_list')) {
+      return (
+        `O Facebook não liberou a permissão de listar suas Páginas para a conta usada${quem}. ` +
+        'Isso acontece quando a conta ainda não tem acesso liberado ao app do BRM. ' +
+        'Fale com o suporte do BRM antes de tentar de novo.'
+      )
+    }
+
+    return (
+      `A conta do Facebook usada${quem} não trouxe nenhuma Página. ` +
+      'Clique em "Conectar com Facebook" de novo e, na tela do Facebook, ' +
+      'MARQUE a Página da imobiliária na lista — se ela estiver desmarcada, ' +
+      'o Facebook não a envia. Se a Página não aparecer na lista, entre com a ' +
+      'conta que administra a Página.'
+    )
   }
 
   /** GET /oauth/access_token — troca authorization code por User Token curto. */

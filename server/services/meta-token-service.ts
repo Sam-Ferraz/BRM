@@ -41,6 +41,21 @@ export interface PageTokenEntry {
   tasks?: string[]
 }
 
+/**
+ * Retrato do que o cliente REALMENTE autorizou. Serve só pra diagnóstico:
+ * quando /me/accounts volta vazio, a causa pode ser "não administra Página",
+ * "não marcou a Página na tela do Facebook" ou "a permissão nem foi
+ * concedida" — e as três pedem orientações diferentes pro cliente.
+ */
+export interface AuthorizationSummary {
+  user_id?: string
+  user_name?: string
+  /** Permissões com status 'granted' */
+  granted: string[]
+  /** Permissões pedidas e recusadas/pendentes */
+  declined: string[]
+}
+
 export class MetaTokenService {
   /**
    * Consulta o /debug_token pra descobrir tipo, validade e expiração.
@@ -102,6 +117,49 @@ export class MetaTokenService {
     }
     const body = (await res.json()) as { data?: PageTokenEntry[] }
     return Array.isArray(body.data) ? body.data : []
+  }
+
+  /**
+   * Quem autorizou e o que foi de fato concedido.
+   *
+   * É best-effort de propósito: só roda quando algo já deu errado, e uma
+   * falha aqui não pode piorar o erro original. Por isso cada chamada tem
+   * seu próprio try/catch e o retorno é sempre um objeto válido.
+   *
+   * NUNCA registra token — só id/nome do usuário e os NOMES das permissões.
+   */
+  async describeAuthorization(userToken: string): Promise<AuthorizationSummary> {
+    const summary: AuthorizationSummary = { granted: [], declined: [] }
+    const auth = { Authorization: `Bearer ${userToken}` }
+
+    try {
+      const res = await fetch(`${GRAPH_BASE}/me?fields=id,name`, { headers: auth })
+      if (res.ok) {
+        const me = (await res.json()) as { id?: string; name?: string }
+        summary.user_id = me.id
+        summary.user_name = me.name
+      }
+    } catch {
+      // diagnóstico é opcional — segue sem ele
+    }
+
+    try {
+      const res = await fetch(`${GRAPH_BASE}/me/permissions`, { headers: auth })
+      if (res.ok) {
+        const body = (await res.json()) as {
+          data?: Array<{ permission?: string; status?: string }>
+        }
+        for (const p of body.data ?? []) {
+          if (!p.permission) continue
+          if (p.status === 'granted') summary.granted.push(p.permission)
+          else summary.declined.push(p.permission)
+        }
+      }
+    } catch {
+      // idem
+    }
+
+    return summary
   }
 
   /**
