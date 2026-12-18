@@ -4,6 +4,19 @@ import multer from 'multer'
 import { ChatService } from '../services/index.js'
 import { ChatEventBus } from '../services/chat-event-bus.js'
 import { authenticateToken, requireAccount, AuthenticatedRequest } from '../middleware/auth.js'
+import { resolveUserScope } from '../utils/user-scope.js'
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+const isValidTimezone = (value: unknown): value is string => {
+  if (typeof value !== 'string') return false
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
 
 // Upload de midia pro WhatsApp (imagem/audio/video/documento). Memory storage
 // porque o chat-service salva o buffer em disco depois de decidir o path.
@@ -91,6 +104,28 @@ export function createChatRoutes(chatService: ChatService, eventBus?: ChatEventB
   })
 
   // Lista de conversas (com último preview já enriquecido)
+  // Ligações por dia — série "Ligações" do gráfico de atendimento no BI.
+  // Fica antes de /conversations/:id por higiene de rota (caminhos distintos
+  // aqui, mas a ordem evita surpresa se alguém mudar o prefixo depois).
+  router.get('/analytics/calls', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const from = typeof req.query.from === 'string' && ISO_DATE.test(req.query.from) ? req.query.from : undefined
+      const to = typeof req.query.to === 'string' && ISO_DATE.test(req.query.to) ? req.query.to : undefined
+      if (!from || !to) {
+        res.status(400).json({ error: 'Informe "from" e "to" no formato YYYY-MM-DD' })
+        return
+      }
+      const timezone = isValidTimezone(req.query.timezone) ? req.query.timezone : 'America/Sao_Paulo'
+      const userId = resolveUserScope(req.query.userId, req.user!)
+
+      const data = await chatService.getCallsByDay(req.user!.accountId, { from, to, timezone, userId })
+      res.json({ data })
+    } catch (error) {
+      console.error('Error in chat calls analytics route:', error)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  })
+
   router.get('/conversations', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const accountId = req.user!.accountId

@@ -691,9 +691,44 @@ export interface Message {
   media_url?: string | null
   status: MessageStatus
   provider_message_id?: string | null
+  /**
+   * Tipo semântico da mensagem. As três variantes `call_*` fazem a conversa
+   * desenhar o card de ligação em vez de um balão de texto.
+   */
+  media_type?: MessageMediaType | null
+  /** Duração da ligação atendida, em segundos. Null no histórico antigo. */
+  call_duration_sec?: number | null
   sent_at?: string
   created_at?: string
 }
+
+export type MessageMediaType =
+  | 'image'
+  | 'audio'
+  | 'video'
+  | 'document'
+  | 'call_missed'
+  | 'call_short'
+  | 'call_answered'
+
+/**
+ * Ligações de um dia. Feitas e recebidas vêm separadas de propósito: ligação
+ * feita é esforço do corretor, recebida é demanda do cliente.
+ */
+export interface CallsByDay {
+  date: string
+  feitas: number
+  recebidas: number
+  /** Subconjunto: as que foram atendidas de fato (mais de 2 segundos). */
+  atendidas: number
+}
+
+/** As três variantes que representam uma ligação de WhatsApp. */
+export const CALL_MEDIA_TYPES: MessageMediaType[] = [
+  'call_missed',
+  'call_short',
+  'call_answered',
+]
 
 export interface ApiResponse<T> {
   data: T[]
@@ -1498,6 +1533,18 @@ export const api = {
   chat: {
     listConversations: async (): Promise<ApiResponse<ConversationWithDetails>> => {
       return apiClient.get<ApiResponse<ConversationWithDetails>>('/chat/conversations')
+    },
+    /** Ligações por dia — série "Ligações" do gráfico de atendimento. */
+    getCallsByDay: async (params: {
+      from: string
+      to: string
+      timezone?: string
+      userId?: number
+    }): Promise<{ data: CallsByDay[] }> => {
+      const qs = new URLSearchParams({ from: params.from, to: params.to })
+      if (params.timezone) qs.append('timezone', params.timezone)
+      if (params.userId != null) qs.append('userId', String(params.userId))
+      return apiClient.get<{ data: CallsByDay[] }>(`/chat/analytics/calls?${qs.toString()}`)
     },
     getConversation: async (id: number): Promise<{ conversation: ConversationWithDetails; messages: Message[] }> => {
       return apiClient.get<{ conversation: ConversationWithDetails; messages: Message[] }>(`/chat/conversations/${id}`)

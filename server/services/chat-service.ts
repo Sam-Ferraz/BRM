@@ -65,6 +65,21 @@ export class ChatService {
     }
   }
 
+  /**
+   * Ligações por dia no período, para o gráfico de atendimento.
+   */
+  async getCallsByDay(
+    accountId: number,
+    params: { from: string; to: string; timezone?: string; userId?: number }
+  ): Promise<Array<{ date: string; feitas: number; recebidas: number; atendidas: number }>> {
+    try {
+      return await this.messageRepository.getCallsByDay(accountId, params)
+    } catch (error) {
+      console.error('Error fetching calls by day:', error)
+      throw new Error('Internal server error')
+    }
+  }
+
   async listConversations(accountId: number, viewer: { userId: number; role: string }): Promise<ApiResponse<ConversationWithDetails[]>> {
     const ownerFilter = viewer.role === 'admin' ? undefined : viewer.userId
     const conversations = await this.conversationRepository.findAll(accountId, ownerFilter)
@@ -201,6 +216,8 @@ export class ChatService {
       content,
       status: input.direction === 'outbound' ? 'sent' : 'received',
       provider_message_id: null,
+      media_type: callType,
+      call_duration_sec: answered ? (durationSec ?? 0) : null,
     })
     await this.conversationRepository.touchLastMessage(accountId, conversationId, input.direction)
 
@@ -374,6 +391,7 @@ export class ChatService {
       media_url: mediaUrl,
       status,
       provider_message_id: providerMessageId,
+      media_type: kind,
     })
     await this.conversationRepository.touchLastMessage(accountId, conversationId, 'outbound')
     // Push real-time com payload rico: SSE ja leva a Message pra UI dar
@@ -462,6 +480,11 @@ export class ChatService {
       media_url: input.mediaUrl ?? null,
       status: direction === 'outbound' ? 'sent' : 'received',
       provider_message_id: input.providerMessageId ?? null,
+      // Aqui chegam as ligações capturadas pelo Baileys. Até então o tipo e a
+      // duração paravam nesta função, usados só pra decidir se contava
+      // atendimento, e a ligação era gravada como texto solto.
+      media_type: input.mediaType ?? null,
+      call_duration_sec: input.callDurationSec ?? null,
     })
     await this.conversationRepository.touchLastMessage(accountId, conversation.id, 'inbound')
     // Push real-time com payload rico (ver comentario na midia outbound)

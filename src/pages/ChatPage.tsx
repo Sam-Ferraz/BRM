@@ -58,6 +58,7 @@ import {
   type Message,
   type WhatsAppSession,
   type WhatsAppProviderState,
+  CALL_MEDIA_TYPES,
 } from "@/lib/api-client"
 import { useAuth } from "@/hooks/use-auth"
 import { useToast } from "@/hooks/use-toast"
@@ -1096,7 +1097,14 @@ export default function ChatPage() {
                                   // (o schema atual so tem media_url — o tipo semantico
                                   // e inferido). Ligacao vem no content com prefixo 📞.
                                   const url = (m as any).media_url as string | undefined
-                                  const isCall = m.content?.startsWith("📞")
+                                  // media_type é a fonte confiável desde a
+                                  // V2026_12_18_06. O prefixo 📞 continua como
+                                  // reserva: as ligações gravadas antes dela
+                                  // só têm o texto.
+                                  const tipoMidia = m.media_type
+                                  const isCall =
+                                    (tipoMidia != null && CALL_MEDIA_TYPES.includes(tipoMidia)) ||
+                                    m.content?.startsWith("📞")
                                   const ext = url ? url.split(".").pop()?.toLowerCase() : ""
                                   const isImage = ext && ["jpg", "jpeg", "png", "gif", "webp"].includes(ext)
                                   const isAudio = ext && ["ogg", "mp3", "m4a", "webm", "wav"].includes(ext)
@@ -1107,8 +1115,11 @@ export default function ChatPage() {
                                     // Extraimos tipo + status pra exibir separados.
                                     const raw = m.content.replace(/^📞\s*/, "")
                                     const [tipo, ...statusParts] = raw.split("—").map((s: string) => s.trim())
-                                    const status = statusParts.join(" — ") || "Nao atendida"
-                                    const isMissed = /nao atendida/i.test(status)
+                                    const status = statusParts.join(" — ") || "Não atendida"
+                                    // Idem: o tipo manda, o texto é reserva.
+                                    const isMissed =
+                                      tipoMidia === "call_missed" ||
+                                      (tipoMidia == null && /n[ãa]o atendida|perdida/i.test(status))
                                     // Cor do ícone: vermelho pra nao atendida (alerta), verde pra atendida
                                     const iconBg = isOutbound
                                       ? "bg-white/20"

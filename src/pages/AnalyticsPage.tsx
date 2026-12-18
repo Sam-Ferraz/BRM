@@ -3,11 +3,11 @@ import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, BarChart3, TrendingUp, Target, ArrowRightLeft } from "lucide-react"
+import { ArrowLeft, BarChart3, TrendingUp, Target, ArrowRightLeft, Phone } from "lucide-react"
 import { ChartContainer } from "@/components/ui/chart-simple"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, LabelList, Legend } from "recharts"
 import { useAuth } from "@/hooks/use-auth"
-import { api, AppointmentAnalytics, AppointmentAnalyticsByType, DealFunnelStage, ProposalWithDetails, Deal, MonthlyGoals, TransferStats } from "@/lib/api-client"
+import { api, AppointmentAnalytics, AppointmentAnalyticsByType, DealFunnelStage, ProposalWithDetails, Deal, MonthlyGoals, TransferStats, CallsByDay } from "@/lib/api-client"
 import { formatDateForChart } from "@/lib/datetime"
 import { useTimezone } from "@/hooks/use-timezone"
 import { DealFunnelChart } from "@/components/charts/deal-funnel-chart"
@@ -177,7 +177,9 @@ function BarraMetaRealizado(props: any) {
   // A cinza ocupa a largura toda da faixa; a colorida fica mais estreita por
   // cima. Alargar a cinza é só aumentar o maxBarSize das Bars — esta razão
   // controla o quanto a colorida fica fina dentro dela.
-  const larguraReal = Math.max(3, width * 0.4)
+  // Série sem meta (Ligações) não tem a barra cinza atrás, então a colorida
+  // fina ficaria solta no gráfico — nesse caso ela ocupa a faixa inteira.
+  const larguraReal = hMeta > 0 ? Math.max(3, width * 0.4) : width
   const xReal = x + (width - larguraReal) / 2
   const topoDesenho = base - Math.max(hMeta, hReal)
   const pct = payload?.[pctKey]
@@ -314,6 +316,8 @@ export default function AnalyticsPage() {
   const [metas, setMetas] = useState<MonthlyGoals>({ appointments: 0, schedules: 0, visits: 0 })
   // Repasses: clientes que mudaram de mão no período (operação do SDR).
   const [repasses, setRepasses] = useState<TransferStats>({ total: 0, sent: null, received: null })
+  // Ligações de WhatsApp por dia, indexadas por ISO pra casar com o gráfico.
+  const [ligacoes, setLigacoes] = useState<CallsByDay[]>([])
 
   // Quando o filtro está em 'allTime', from/to são undefined → não envia ao backend
   const funnelFromIso = useMemo(
@@ -342,7 +346,12 @@ export default function AnalyticsPage() {
       from: appointmentsFromIso,
       to: appointmentsToIso,
     })
+    // Ligações chegam numa lista só dos dias que tiveram alguma; o gráfico
+    // tem todos os dias do período. O índice casa um no outro pelo ISO e
+    // deixa 0 nos dias sem ligação.
+    const porDia = new Map(ligacoes.map((l) => [l.date, l]))
     return base.map((row) => {
+      const lig = porDia.get(row.iso)
       const metaAtend = metaDoDia(metas.appointments, row.iso)
       const metaAgend = metaDoDia(metas.schedules, row.iso)
       const metaVisit = metaDoDia(metas.visits, row.iso)
@@ -361,9 +370,16 @@ export default function AnalyticsPage() {
         topoAtend: Math.max(metaAtend, rAtend),
         topoAgend: Math.max(metaAgend, rAgend),
         topoVisit: Math.max(metaVisit, rVisit),
+        // Ligações não têm meta: metaLigacoes fica 0 e pctLigacoes null, o que
+        // faz o shape desenhar só a barra colorida, sem fundo nem percentual.
+        rLigacoes: lig?.feitas ?? 0,
+        ligRecebidas: lig?.recebidas ?? 0,
+        ligAtendidas: lig?.atendidas ?? 0,
+        metaLigacoes: 0,
+        pctLigacoes: null,
       }
     })
-  }, [appointmentAnalyticsByType, t, appointmentsFromIso, appointmentsToIso, metas])
+  }, [appointmentAnalyticsByType, t, appointmentsFromIso, appointmentsToIso, metas, ligacoes])
 
   /**
    * Indicadores ao lado do gráfico. Média e atingimento consideram só DIAS
@@ -374,10 +390,16 @@ export default function AnalyticsPage() {
     const uteis = dadosGrafico.filter((r) => !ehFimDeSemana(r.iso))
     const somaRealizado = uteis.reduce((s, r) => s + r.rAtend, 0)
     const somaMeta = uteis.reduce((s, r) => s + r.metaAtend, 0)
+    // Ligações somam o período INTEIRO, não só dias úteis: ligação feita no
+    // sábado é trabalho feito, e não há meta diária pra comparar.
+    const ligacoesFeitas = dadosGrafico.reduce((s, r) => s + (r.rLigacoes ?? 0), 0)
+    const ligacoesAtendidas = dadosGrafico.reduce((s, r) => s + (r.ligAtendidas ?? 0), 0)
     return {
       diasUteis: uteis.length,
       mediaRealizados: uteis.length > 0 ? somaRealizado / uteis.length : 0,
       atingimento: somaMeta > 0 ? (somaRealizado / somaMeta) * 100 : null,
+      ligacoesFeitas,
+      ligacoesAtendidas,
     }
   }, [dadosGrafico])
 
@@ -385,7 +407,7 @@ export default function AnalyticsPage() {
     const fetchData = async () => {
       try {
         setRefetching(true)
-        const [analytics, analyticsByType, funnel, proposals, deals, transfers] = await Promise.all([
+        const [analytics, analyticsByType, funnel, proposals, deals, transfers, calls] = await Promise.all([
           // Atendimentos: sempre passa from/to (mantém comportamento atual)
           appointmentsFromIso && appointmentsToIso
             ? api.appointments.getAnalyticsByDateRange({
@@ -424,6 +446,15 @@ export default function AnalyticsPage() {
             timezone,
             userId: userIdFilter,
           }),
+          // Ligações do WhatsApp, na mesma janela do gráfico de atendimento.
+          appointmentsFromIso && appointmentsToIso
+            ? api.chat.getCallsByDay({
+                from: appointmentsFromIso,
+                to: appointmentsToIso,
+                timezone,
+                userId: userIdFilter,
+              })
+            : Promise.resolve({ data: [] as CallsByDay[] }),
         ])
 
         setAppointmentAnalytics(analytics.data)
@@ -434,6 +465,7 @@ export default function AnalyticsPage() {
           (deals.data ?? []).filter((d) => d.status === 'visit_done').slice(0, 15)
         )
         setRepasses(transfers)
+        setLigacoes(calls.data ?? [])
       } catch (error) {
         console.error('Error fetching analytics data:', error)
         setAppointmentAnalytics([])
@@ -442,6 +474,7 @@ export default function AnalyticsPage() {
         setLastProposals([])
         setLastPresentations([])
         setRepasses({ total: 0, sent: null, received: null })
+        setLigacoes([])
       } finally {
         setRefetching(false)
         setInitialLoading(false)
@@ -688,6 +721,13 @@ export default function AnalyticsPage() {
                             />
                             <span className="font-medium text-foreground">Visitas</span>
                           </span>
+                          <span className="flex items-center gap-2">
+                            <span
+                              className="w-3 h-3 rounded-full inline-block"
+                              style={{ backgroundColor: '#7c3aed' }}
+                            />
+                            <span className="font-medium text-foreground">Ligações</span>
+                          </span>
                         </div>
                       )}
                     />
@@ -767,6 +807,24 @@ export default function AnalyticsPage() {
                               </div>
                             ))}
 
+                            {/* Ligações não têm meta, então fogem do formato
+                                "realizado / meta" das linhas acima. Recebidas
+                                e atendidas entram aqui porque não cabem no
+                                gráfico sem poluir, mas respondem a pergunta
+                                que sempre vem depois: "e deu em conversa?". */}
+                            <div className="flex items-center justify-between gap-4 mb-2 pt-2 border-t border-border">
+                              <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: '#7c3aed' }} />
+                                <span className="text-muted-foreground text-sm">Ligações feitas</span>
+                              </div>
+                              <span className="font-bold text-foreground">{row.rLigacoes ?? 0}</span>
+                            </div>
+                            {(row.ligRecebidas > 0 || row.ligAtendidas > 0) && (
+                              <p className="text-xs text-muted-foreground mb-2">
+                                {row.ligRecebidas ?? 0} recebida(s) · {row.ligAtendidas ?? 0} atendida(s)
+                              </p>
+                            )}
+
                             {ehFimDeSemana(row.iso) && (
                               <p className="mt-2 pt-2 border-t border-border text-xs text-muted-foreground">
                                 Fim de semana — sem meta.
@@ -815,6 +873,22 @@ export default function AnalyticsPage() {
                           realKey="rVisit"
                           pctKey="pctVisit"
                           cor="#999999"
+                        />
+                      }
+                    />
+                    {/* Ligações do WhatsApp. Não há meta cadastrada pra elas,
+                        então a barra sai sem o fundo cinza e sem percentual —
+                        é contagem pura. */}
+                    <Bar
+                      dataKey="rLigacoes"
+                      maxBarSize={26}
+                      isAnimationActive={false}
+                      shape={
+                        <BarraMetaRealizado
+                          metaKey="metaLigacoes"
+                          realKey="rLigacoes"
+                          pctKey="pctLigacoes"
+                          cor="#7c3aed"
                         />
                       }
                     />
@@ -868,6 +942,14 @@ export default function AnalyticsPage() {
                     ? 'Atendimentos realizados dividido pela meta acumulada dos dias úteis do período.'
                     : 'Sem meta de atendimentos cadastrada, não há como calcular atingimento.'
                 }
+              />
+              <StatCard
+                icon={<Phone className="w-5 h-5 text-violet-700" />}
+                iconBg="bg-violet-100"
+                label="Ligações"
+                value={String(resumo.ligacoesFeitas)}
+                valueClassName="text-violet-700"
+                title={`Ligações de WhatsApp feitas no período. ${resumo.ligacoesAtendidas} foram atendidas (mais de 2 segundos).`}
               />
               {/* Repasses: clientes que mudaram de mão. Com um corretor
                   filtrado, mostra repassou/recebeu — o mesmo repasse conta de

@@ -25,6 +25,66 @@ export class MessageRepository extends BaseRepository {
   }
 
   /**
+   * Ligações por dia no período — alimenta a série "Ligações" do gráfico de
+   * atendimento.
+   *
+   * Separa FEITAS (outbound) de RECEBIDAS (inbound) porque medem coisas
+   * diferentes: ligação feita é esforço do corretor, ligação recebida é
+   * demanda do cliente. Somar as duas num número só esconderia as duas.
+   *
+   * `atendidas` conta só as que foram atendidas de fato — a mesma régua que o
+   * produto já usa pra decidir se a ligação virou atendimento (>2s). Uma
+   * ligação não atendida é tentativa, não conversa.
+   *
+   * O filtro por corretor passa por conversations.owner_user_id: messages não
+   * guarda dono, quem tem é a conversa.
+   */
+  async getCallsByDay(
+    accountId: number,
+    params: { from: string; to: string; timezone?: string; userId?: number }
+  ): Promise<Array<{ date: string; feitas: number; recebidas: number; atendidas: number }>> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const timezone = params.timezone || 'UTC'
+
+      const values: any[] = [accountId, params.from, params.to, timezone]
+      let filtroUsuario = ''
+      if (params.userId) {
+        values.push(params.userId)
+        filtroUsuario = `AND c.owner_user_id = $${values.length}`
+      }
+
+      const result = await client.query(
+        `SELECT
+            timezone($4, m.sent_at AT TIME ZONE 'UTC')::date AS date,
+            COUNT(*) FILTER (WHERE m.direction = 'outbound')::int AS feitas,
+            COUNT(*) FILTER (WHERE m.direction = 'inbound')::int  AS recebidas,
+            COUNT(*) FILTER (WHERE m.media_type = 'call_answered')::int AS atendidas
+           FROM messages m
+           JOIN conversations c ON c.id = m.conversation_id
+          WHERE m.account_id = $1
+            AND m.media_type IN ('call_missed', 'call_short', 'call_answered')
+            AND timezone($4, m.sent_at AT TIME ZONE 'UTC')::date
+                BETWEEN $2::date AND $3::date
+            ${filtroUsuario}
+          GROUP BY 1
+          ORDER BY 1`,
+        values
+      )
+      return result.rows.map((r: any) => ({
+        // ::date vem como Date do pg; a UI trabalha com 'YYYY-MM-DD'.
+        date: r.date instanceof Date ? r.date.toISOString().slice(0, 10) : String(r.date),
+        feitas: r.feitas,
+        recebidas: r.recebidas,
+        atendidas: r.atendidas,
+      }))
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
    * Retorna true se a conversa teve PELO MENOS uma mensagem inbound E uma
    * outbound nas últimas `windowHours` horas. Usado pelo ChatService para
    * detectar "interação bilateral" (= 1 atendimento).
@@ -162,14 +222,23 @@ export class MessageRepository extends BaseRepository {
       media_url?: string | null
       status?: MessageStatus
       provider_message_id?: string | null
+      /**
+       * Tipo semântico da mensagem. Para ligações é o que permite desenhar o
+       * card de chamada e contá-las — antes isso se perdia e a ligação virava
+       * texto comum.
+       */
+      media_type?: string | null
+      /** Duração da ligação atendida, em segundos. */
+      call_duration_sec?: number | null
     }
   ): Promise<Message> {
     const client = await this.getClient()
     try {
       const result = await client.query(
         `INSERT INTO messages (
-           account_id, conversation_id, direction, content, media_url, status, provider_message_id
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+           account_id, conversation_id, direction, content, media_url, status,
+           provider_message_id, media_type, call_duration_sec
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
         [
           accountId,
           input.conversation_id,
@@ -178,6 +247,8 @@ export class MessageRepository extends BaseRepository {
           input.media_url ?? null,
           input.status ?? (input.direction === 'inbound' ? 'received' : 'sent'),
           input.provider_message_id ?? null,
+          input.media_type ?? null,
+          input.call_duration_sec ?? null,
         ]
       )
       return result.rows[0]

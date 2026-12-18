@@ -508,6 +508,13 @@ export interface Message {
   media_url?: string | null
   status: MessageStatus
   provider_message_id?: string | null
+  /**
+   * Tipo semântico: image | audio | video | document | call_missed |
+   * call_short | call_answered. Null nas mensagens de texto.
+   */
+  media_type?: string | null
+  /** Duração da ligação atendida, em segundos. */
+  call_duration_sec?: number | null
   sent_at?: Date
   created_at?: Date
 }
