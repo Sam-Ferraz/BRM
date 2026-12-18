@@ -7,10 +7,36 @@ import {
   ChevronRightIcon,
 } from 'lucide-react'
 import { DayButton, DayPicker, getDefaultClassNames } from 'react-day-picker'
+import { useTranslation } from 'react-i18next'
+import { format, type Locale } from 'date-fns'
+import { ptBR, enUS, es } from 'date-fns/locale'
 
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/lib/button-variants'
+
+/**
+ * O react-day-picker nasce em inglês. Sem locale, o calendário mostrava
+ * "December 2026" mesmo com o sistema em português.
+ *
+ * O idioma vem do i18n do app, e não fixo em pt-BR, pra não quebrar as contas
+ * que usam o sistema em inglês ou espanhol.
+ */
+const CALENDAR_LOCALES: Record<string, Locale> = {
+  pt: ptBR,
+  en: enUS,
+  es: es,
+}
+
+/**
+ * O detector do i18next devolve ora "pt-BR", ora "pt", conforme o navegador.
+ * Casar pelo prefixo evita que "en" (sem região) caísse no fallback e
+ * mostrasse o calendário em português num sistema em inglês.
+ */
+function resolveLocale(language: string | undefined): Locale {
+  const base = (language || '').toLowerCase().split('-')[0]
+  return CALENDAR_LOCALES[base] ?? ptBR
+}
 
 function Calendar({
   className,
@@ -20,14 +46,22 @@ function Calendar({
   buttonVariant = 'ghost',
   formatters,
   components,
+  locale,
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>['variant']
 }) {
   const defaultClassNames = getDefaultClassNames()
+  const { i18n } = useTranslation()
+  // `locale` explícito ganha — quem usa o componente pode forçar outro idioma.
+  // O DayPicker aceita um Locale PARCIAL na prop; o format() do date-fns exige
+  // o completo. O cast assume que quem passa `locale` passa um locale inteiro
+  // do date-fns — é o único uso que existe aqui.
+  const localeAtivo = (locale as Locale | undefined) ?? resolveLocale(i18n.language)
 
   return (
     <DayPicker
+      locale={localeAtivo}
       showOutsideDays={showOutsideDays}
       className={cn(
         'bg-background group/calendar p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent',
@@ -38,7 +72,13 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: date =>
-          date.toLocaleString('default', { month: 'short' }),
+          format(date, 'LLL', { locale: localeAtivo }),
+        // Em português o mês sai minúsculo ("dezembro 2026"). Num título de
+        // calendário isso lê como erro de digitação, então capitalizamos.
+        formatCaption: (date: Date) => {
+          const texto = format(date, 'LLLL yyyy', { locale: localeAtivo })
+          return texto.charAt(0).toUpperCase() + texto.slice(1)
+        },
         ...formatters,
       }}
       classNames={{
