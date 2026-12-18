@@ -313,19 +313,10 @@ export default function AnalyticsPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-8">
-          {/* O filtro de corretor fica no topo, sozinho, porque vale pra
-              TODOS os gráficos abaixo — diferente dos filtros de período,
-              que são por seção. */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
-              <BarChart3 className="w-5 h-5" />
-              Business Intelligence
-            </h2>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-muted-foreground">Corretor</span>
-              <UserFilter value={selectedUser} onChange={setSelectedUser} />
-            </div>
-          </div>
+          <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
+            <BarChart3 className="w-5 h-5" />
+            Business Intelligence
+          </h2>
 
           {refetching && (
             <p className="text-xs text-muted-foreground/70">{t('loading')}…</p>
@@ -333,9 +324,15 @@ export default function AnalyticsPage() {
 
           {/* === FUNNEL SECTION === */}
           <section className="space-y-4">
-            <div className="flex items-center justify-end gap-3">
+            {/* Período (desta seção) à esquerda, corretor à direita. O corretor
+                é o MESMO estado nas duas seções de propósito: ele vale pra
+                página inteira, só está repetido aqui e lá embaixo pra ficar
+                sempre à mão sem precisar rolar. */}
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <span className="text-sm text-muted-foreground">{t('filterByPeriod')}</span>
               <DateRangeFilter value={funnelDateRange} onChange={setFunnelDateRange} />
+              <span className="text-sm text-muted-foreground">Corretor</span>
+              <UserFilter value={selectedUser} onChange={setSelectedUser} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -366,9 +363,11 @@ export default function AnalyticsPage() {
 
           {/* === APPOINTMENTS SECTION === */}
           <section className="space-y-4">
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <span className="text-sm text-muted-foreground">{t('filterByPeriod')}</span>
               <DateRangeFilter value={appointmentsDateRange} onChange={setAppointmentsDateRange} />
+              <span className="text-sm text-muted-foreground">Corretor</span>
+              <UserFilter value={selectedUser} onChange={setSelectedUser} />
             </div>
 
             {/* Overview Stats */}
