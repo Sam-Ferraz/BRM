@@ -105,6 +105,46 @@ const formatCombinedAnalytics = (
     }))
 }
 
+/**
+ * PROVISÓRIO — meta de atendimentos do período.
+ *
+ * Não existe conceito de meta no sistema: nem coluna no banco, nem tela de
+ * configuração. Este número está fixo no código, igual pra TODA conta, o que
+ * não serve pra um produto multi-cliente. Está aqui só pra fechar o layout
+ * enquanto o usuário define de onde a meta deve vir (por conta? por
+ * corretor? por mês?).
+ */
+const META_ATENDIMENTOS = 300
+
+/** Cartão de indicador da coluna à direita do gráfico de Atendimento. */
+function StatCard({
+  icon,
+  iconBg,
+  label,
+  value,
+  valueClassName,
+}: {
+  icon: React.ReactNode
+  iconBg: string
+  label: string
+  value: string
+  valueClassName: string
+}) {
+  return (
+    <Card className="flex-1">
+      <CardContent className="p-4 h-full flex items-center">
+        <div className="flex items-center gap-3">
+          <div className={`p-2.5 rounded-lg shrink-0 ${iconBg}`}>{icon}</div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted-foreground truncate">{label}</p>
+            <p className={`text-2xl font-bold ${valueClassName}`}>{value}</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 // Generate header colors for appointment types (for the type indicator)
 const getTypeHeaderColor = (index: number) => {
   const colors = [
@@ -177,6 +217,20 @@ export default function AnalyticsPage() {
   const [lastPresentations, setLastPresentations] = useState<Deal[]>([])
   const [initialLoading, setInitialLoading] = useState(true)
   const [refetching, setRefetching] = useState(false)
+
+  // Indicadores do período filtrado, ao lado do gráfico de Atendimento.
+  const totalRealizados = useMemo(
+    () => appointmentAnalytics.reduce((sum, item) => sum + parseInt(String(item.answered)), 0),
+    [appointmentAnalytics]
+  )
+  const totalNaoRealizados = useMemo(
+    () => appointmentAnalytics.reduce((sum, item) => sum + parseInt(String(item.not_answered)), 0),
+    [appointmentAnalytics]
+  )
+  const taxaConversao = useMemo(() => {
+    const total = totalRealizados + totalNaoRealizados
+    return total > 0 ? `${((totalRealizados / total) * 100).toFixed(1)}%` : '0%'
+  }, [totalRealizados, totalNaoRealizados])
 
   // Quando o filtro está em 'allTime', from/to são undefined → não envia ao backend
   const funnelFromIso = useMemo(
@@ -370,63 +424,12 @@ export default function AnalyticsPage() {
               <UserFilter value={selectedUser} onChange={setSelectedUser} />
             </div>
 
-            {/* Overview Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-3 bg-emerald-100 rounded-lg">
-                    <TrendingUp className="w-6 h-6 text-emerald-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{t('totalAnswered')}</p>
-                    <p className="text-2xl font-bold text-emerald-600">
-                      {appointmentAnalytics.reduce((sum, item) => sum + parseInt(item.answered), 0)}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-3 bg-red-100 rounded-lg">
-                    <TrendingUp className="w-6 h-6 text-red-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{t('totalNotAnswered')}</p>
-                    <p className="text-2xl font-bold text-red-600">
-                      {appointmentAnalytics.reduce((sum, item) => sum + parseInt(item.not_answered), 0)}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-3 bg-blue-100 rounded-lg">
-                    <BarChart3 className="w-6 h-6 text-blue-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{t('responseRate')}</p>
-                    <p className="text-2xl font-bold text-blue-600">
-                      {(() => {
-                        const total = appointmentAnalytics.reduce((sum, item) => sum + parseInt(item.answered) + parseInt(item.not_answered), 0)
-                        const answered = appointmentAnalytics.reduce((sum, item) => sum + parseInt(item.answered), 0)
-                        return total > 0 ? `${((answered / total) * 100).toFixed(1)}%` : '0%'
-                      })()}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+            {/* Gráfico 3/4 à esquerda, indicadores empilhados 1/4 à direita —
+                mesma divisão que a seção do funil usa logo acima. */}
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
 
             {/* Main Chart: Atendimento e Visitas — 4 séries combinadas */}
-            <Card className="w-full bg-gradient-to-br from-slate-50 to-white dark:from-slate-900/50 dark:to-slate-800/50 border-slate-200 dark:border-slate-700 dark:backdrop-blur-sm dark:bg-slate-900/80">
+            <Card className="lg:col-span-3 w-full bg-gradient-to-br from-slate-50 to-white dark:from-slate-900/50 dark:to-slate-800/50 border-slate-200 dark:border-slate-700 dark:backdrop-blur-sm dark:bg-slate-900/80">
               <CardHeader className="pb-4 px-3 sm:px-6">
                 <CardTitle className="text-xl font-semibold text-foreground flex items-center gap-3">
                   <div className="w-2 h-8 rounded-full" style={{ backgroundColor: '#0c343d' }}></div>
@@ -681,6 +684,40 @@ export default function AnalyticsPage() {
               </ChartContainer>
             </CardContent>
           </Card>
+
+            {/* Coluna direita 1/4: indicadores do período filtrado */}
+            <div className="lg:col-span-1 flex flex-col gap-4">
+              <StatCard
+                icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
+                iconBg="bg-emerald-100"
+                label="Meta"
+                value={String(META_ATENDIMENTOS)}
+                valueClassName="text-foreground"
+              />
+              <StatCard
+                icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
+                iconBg="bg-emerald-100"
+                label={t('totalAnswered')}
+                value={String(totalRealizados)}
+                valueClassName="text-emerald-600"
+              />
+              <StatCard
+                icon={<TrendingUp className="w-5 h-5 text-red-600" />}
+                iconBg="bg-red-100"
+                label={t('totalNotAnswered')}
+                value={String(totalNaoRealizados)}
+                valueClassName="text-red-600"
+              />
+              <StatCard
+                icon={<BarChart3 className="w-5 h-5 text-blue-600" />}
+                iconBg="bg-blue-100"
+                label={t('responseRate')}
+                value={taxaConversao}
+                valueClassName="text-blue-600"
+              />
+            </div>
+
+            </div>
 
             {/* Card dedicado removido — Visitas agora sao 2 series dentro do
                 grafico principal "Atendimento e Visitas" acima. */}
