@@ -315,6 +315,15 @@ export interface Deal {
   user_id?: number
 }
 
+/** Dados de Repasse agregados — quantos clientes mudaram de mão no período. */
+export interface TransferStats {
+  total: number
+  /** Repassados POR o corretor filtrado. null quando o filtro está em "Todos". */
+  sent: number | null
+  /** Recebidos PELO corretor filtrado. null quando o filtro está em "Todos". */
+  received: number | null
+}
+
 /** Uma linha do histórico de transferências de um Negócio. */
 export interface DealTransfer {
   id: number
@@ -779,6 +788,25 @@ export const api = {
 
     getTransfers: async (id: number): Promise<{ data: DealTransfer[] }> => {
       return apiClient.get<{ data: DealTransfer[] }>(`/deals/${id}/transfers`)
+    },
+
+    /**
+     * Dados de Repasse do BI. `sent`/`received` só vêm preenchidos quando há
+     * um corretor filtrado — sem filtro são null (ver getTransferStats).
+     */
+    getTransferStats: async (params?: {
+      from?: string
+      to?: string
+      timezone?: string
+      userId?: number
+    }): Promise<TransferStats> => {
+      const qs = new URLSearchParams()
+      if (params?.from) qs.append('from', params.from)
+      if (params?.to) qs.append('to', params.to)
+      if (params?.timezone) qs.append('timezone', params.timezone)
+      if (params?.userId != null) qs.append('userId', String(params.userId))
+      const query = qs.toString()
+      return apiClient.get<TransferStats>(`/deals/analytics/transfers${query ? `?${query}` : ''}`)
     },
 
     getWithoutFollowUps: async (): Promise<ApiResponse<Deal>> => {

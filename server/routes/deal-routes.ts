@@ -93,6 +93,25 @@ export function createDealRoutes(dealService: DealService): Router {
     }
   })
 
+  // Dados de Repasse — quantos clientes mudaram de mão no período.
+  // ATENÇÃO: precisa ficar ANTES de '/:id/transfers', senão o Express casa
+  // 'analytics' com :id e a rota responde 400.
+  router.get('/analytics/transfers', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const accountId = req.user!.accountId
+      const from = typeof req.query.from === 'string' && ISO_DATE.test(req.query.from) ? req.query.from : undefined
+      const to = typeof req.query.to === 'string' && ISO_DATE.test(req.query.to) ? req.query.to : undefined
+      const timezone = isValidTimezone(req.query.timezone) ? req.query.timezone : DEFAULT_TIMEZONE
+      const userId = resolveUserScope(req.query.userId, req.user!)
+
+      const result = await dealService.getTransferStats(accountId, { from, to, timezone, userId })
+      res.json(result)
+    } catch (error) {
+      console.error('Error in deal transfer stats route:', error)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  })
+
   // ---------------------------------------------------------------------
   // Transferência de Negócio (SDR → corretor)
   // ---------------------------------------------------------------------

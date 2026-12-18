@@ -199,4 +199,21 @@ export class DealService {
   async getDealTransfers(accountId: number, dealId: number) {
     return { data: await this.dealRepository.listTransfers(accountId, dealId) }
   }
+
+  /**
+   * Dados de Repasse para o BI — quantos clientes mudaram de mão no período.
+   */
+  async getTransferStats(accountId: number, params?: {
+    from?: string
+    to?: string
+    timezone?: string
+    userId?: number
+  }): Promise<{ total: number; sent: number | null; received: number | null }> {
+    try {
+      return await this.dealRepository.getTransferStats(accountId, params)
+    } catch (error) {
+      console.error('Error fetching transfer stats:', error)
+      throw new Error('Internal server error')
+    }
+  }
 }

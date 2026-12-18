@@ -375,6 +375,73 @@ export class DealRepository extends BaseRepository {
     }
   }
 
+  /**
+   * Contagem de REPASSES (transferências) no período — o número da operação
+   * do SDR no BI.
+   *
+   * Conta pelo FLUXO DO CLIENTE, não por quem clicou: "repassou" é
+   * `from_user_id` (o cliente saiu da mão dele) e "recebeu" é `to_user_id`.
+   * Quando um gerente remaneja entre dois corretores, o repasse é creditado
+   * aos dois corretores, não ao gerente — senão a produtividade do SDR ficaria
+   * errada toda vez que a gerência mexesse na carteira. Quem apertou o botão
+   * fica em `performed_by`, para auditoria, e não entra nesta conta.
+   *
+   * `sent` e `received` só existem quando há um corretor filtrado — sem
+   * filtro eles não significam nada (todo repasse tem origem e destino), por
+   * isso voltam null em vez de repetir o total.
+   */
+  async getTransferStats(accountId: number, params?: {
+    from?: string
+    to?: string
+    timezone?: string
+    /** Filtro "por corretor" do BI. Ausente = conta inteira. */
+    userId?: number
+  }): Promise<{ total: number; sent: number | null; received: number | null }> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+
+      const conditions: string[] = ['account_id = $1']
+      const values: any[] = [accountId]
+      let p = 2
+
+      if (params?.from && params?.to) {
+        // created_at é o instante do repasse. Sem converter pro fuso da conta,
+        // um repasse das 22h entraria no dia seguinte.
+        const timezone = params.timezone || 'UTC'
+        conditions.push(
+          `timezone($${p + 2}, created_at AT TIME ZONE 'UTC')::date BETWEEN $${p}::date AND $${p + 1}::date`
+        )
+        values.push(params.from, params.to, timezone)
+        p += 3
+      }
+
+      if (params?.userId) {
+        conditions.push(`(from_user_id = $${p} OR to_user_id = $${p})`)
+        values.push(params.userId)
+      }
+
+      const alvo = params?.userId ? `$${p}` : 'NULL::int'
+      const result = await client.query(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE from_user_id = ${alvo})::int AS sent,
+                COUNT(*) FILTER (WHERE to_user_id   = ${alvo})::int AS received
+           FROM deal_transfers
+          WHERE ${conditions.join(' AND ')}`,
+        values
+      )
+
+      const row = result.rows[0] ?? { total: 0, sent: 0, received: 0 }
+      return {
+        total: row.total ?? 0,
+        sent: params?.userId ? (row.sent ?? 0) : null,
+        received: params?.userId ? (row.received ?? 0) : null,
+      }
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
   async delete(accountId: number, id: number): Promise<boolean> {
     const client = await this.getClient()
     try {

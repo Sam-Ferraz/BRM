@@ -3,11 +3,11 @@ import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, BarChart3, TrendingUp, Target } from "lucide-react"
+import { ArrowLeft, BarChart3, TrendingUp, Target, ArrowRightLeft } from "lucide-react"
 import { ChartContainer } from "@/components/ui/chart-simple"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, LabelList, Legend } from "recharts"
 import { useAuth } from "@/hooks/use-auth"
-import { api, AppointmentAnalytics, AppointmentAnalyticsByType, DealFunnelStage, ProposalWithDetails, Deal, MonthlyGoals } from "@/lib/api-client"
+import { api, AppointmentAnalytics, AppointmentAnalyticsByType, DealFunnelStage, ProposalWithDetails, Deal, MonthlyGoals, TransferStats } from "@/lib/api-client"
 import { formatDateForChart } from "@/lib/datetime"
 import { useTimezone } from "@/hooks/use-timezone"
 import { DealFunnelChart } from "@/components/charts/deal-funnel-chart"
@@ -312,6 +312,8 @@ export default function AnalyticsPage() {
   const [refetching, setRefetching] = useState(false)
   // Metas MENSAIS: do corretor selecionado, ou a soma da equipe ativa em "Todos".
   const [metas, setMetas] = useState<MonthlyGoals>({ appointments: 0, schedules: 0, visits: 0 })
+  // Repasses: clientes que mudaram de mão no período (operação do SDR).
+  const [repasses, setRepasses] = useState<TransferStats>({ total: 0, sent: null, received: null })
 
   // Quando o filtro está em 'allTime', from/to são undefined → não envia ao backend
   const funnelFromIso = useMemo(
@@ -383,7 +385,7 @@ export default function AnalyticsPage() {
     const fetchData = async () => {
       try {
         setRefetching(true)
-        const [analytics, analyticsByType, funnel, proposals, deals] = await Promise.all([
+        const [analytics, analyticsByType, funnel, proposals, deals, transfers] = await Promise.all([
           // Atendimentos: sempre passa from/to (mantém comportamento atual)
           appointmentsFromIso && appointmentsToIso
             ? api.appointments.getAnalyticsByDateRange({
@@ -414,6 +416,14 @@ export default function AnalyticsPage() {
           // Todos os deals — filtramos as visitas (visit_done_*) no frontend
           // porque o backend só aceita status único e queremos os 3 variantes
           api.deals.getAll({ sortBy: 'updated_at', sortOrder: 'desc' }),
+          // Repasses do período. Usa a mesma janela do gráfico de atendimentos,
+          // porque o card fica na coluna ao lado dele.
+          api.deals.getTransferStats({
+            from: appointmentsFromIso,
+            to: appointmentsToIso,
+            timezone,
+            userId: userIdFilter,
+          }),
         ])
 
         setAppointmentAnalytics(analytics.data)
@@ -423,6 +433,7 @@ export default function AnalyticsPage() {
         setLastPresentations(
           (deals.data ?? []).filter((d) => d.status === 'visit_done').slice(0, 15)
         )
+        setRepasses(transfers)
       } catch (error) {
         console.error('Error fetching analytics data:', error)
         setAppointmentAnalytics([])
@@ -430,6 +441,7 @@ export default function AnalyticsPage() {
         setFunnelData([])
         setLastProposals([])
         setLastPresentations([])
+        setRepasses({ total: 0, sent: null, received: null })
       } finally {
         setRefetching(false)
         setInitialLoading(false)
@@ -857,6 +869,33 @@ export default function AnalyticsPage() {
                     : 'Sem meta de atendimentos cadastrada, não há como calcular atingimento.'
                 }
               />
+              {/* Repasses: clientes que mudaram de mão. Com um corretor
+                  filtrado, mostra repassou/recebeu — o mesmo repasse conta de
+                  formas diferentes conforme de quem se olha. */}
+              <StatCard
+                icon={<ArrowRightLeft className="w-5 h-5 text-violet-600" />}
+                iconBg="bg-violet-100"
+                label="Repasses"
+                value={
+                  repasses.sent != null && repasses.received != null
+                    ? `${repasses.sent} / ${repasses.received}`
+                    : String(repasses.total)
+                }
+                valueClassName="text-violet-600"
+                labelClassName={
+                  repasses.sent != null ? 'text-muted-foreground' : undefined
+                }
+                title={
+                  repasses.sent != null && repasses.received != null
+                    ? `No período: repassou ${repasses.sent} cliente(s) e recebeu ${repasses.received}.`
+                    : 'Clientes transferidos entre a equipe no período (fluxo do SDR para o corretor).'
+                }
+              />
+              {repasses.sent != null && (
+                <p className="text-[11px] text-muted-foreground -mt-2 px-1">
+                  repassou / recebeu
+                </p>
+              )}
             </div>
 
             </div>
