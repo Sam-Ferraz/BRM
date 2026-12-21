@@ -50,6 +50,7 @@ import {
   Smile,
   PhoneCall,
   PhoneIncoming,
+  PhoneMissed,
   PhoneOutgoing,
 } from "lucide-react"
 import {
@@ -1116,6 +1117,18 @@ export default function ChatPage() {
                                     const raw = m.content.replace(/^📞\s*/, "")
                                     const [tipo, ...statusParts] = raw.split("—").map((s: string) => s.trim())
                                     const status = statusParts.join(" — ") || "Não atendida"
+                                    // "Recebida" x "Feita" no próprio título: sem isso, as
+                                    // duas direções ficam com o mesmo texto e só a cor do
+                                    // balão as distingue — fraco demais pra uma informação
+                                    // que muda o sentido do registro.
+                                    //
+                                    // A direção sai de m.direction, não do texto gravado,
+                                    // então vale também pras ligações antigas, sem precisar
+                                    // reescrever nada no banco.
+                                    const ehVideo = /v[íi]deo/i.test(tipo || "")
+                                    const titulo = ehVideo
+                                      ? isOutbound ? "Videochamada feita" : "Videochamada recebida"
+                                      : isOutbound ? "Ligação de voz feita" : "Ligação de voz recebida"
                                     // Idem: o tipo manda, o texto é reserva.
                                     const isMissed =
                                       tipoMidia === "call_missed" ||
@@ -1131,14 +1144,21 @@ export default function ChatPage() {
                                       : isMissed
                                       ? "text-red-600"
                                       : "text-emerald-600"
+                                    // A seta repete a direção que o título diz, pra quem
+                                    // bate o olho sem ler.
+                                    const IconeLigacao = isMissed
+                                      ? PhoneMissed
+                                      : isOutbound
+                                      ? PhoneOutgoing
+                                      : PhoneIncoming
                                     return (
                                       <div className="flex items-center gap-3 py-1 min-w-[220px]">
                                         <div className={`w-10 h-10 rounded-full flex items-center justify-center ${iconBg}`}>
-                                          <Phone className={`w-5 h-5 ${iconColor}`} />
+                                          <IconeLigacao className={`w-5 h-5 ${iconColor}`} />
                                         </div>
                                         <div className="flex-1 min-w-0">
                                           <div className={`text-sm font-medium ${isOutbound ? "text-white" : "text-slate-900"}`}>
-                                            {tipo || "Ligacao"}
+                                            {titulo}
                                           </div>
                                           <div className={`text-xs ${isOutbound ? "text-white/70" : "text-slate-500"}`}>
                                             {status}
