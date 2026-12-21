@@ -13,10 +13,9 @@ via Resend. Este documento cobre o setup mínimo pra funcionar em prod.
 
 ## 2. Configurar .env em staging e prod
 
-SSH em cada servidor e adiciona as variáveis:
+No servidor, adiciona as variáveis:
 
 ```bash
-ssh deploy@brm.tec.br
 cd /opt/brm/prod   # ou /opt/brm/staging
 
 # Backup do .env atual
@@ -28,17 +27,25 @@ cat >> .env << 'EOF'
 # Resend — envio de email transacional
 RESEND_API_KEY=re_XXXXXXXX_COLE_AQUI
 EMAIL_FROM=onboarding@resend.dev
-APP_URL=https://brm.tec.br
+APP_URL=https://app.brm.tec.br
 EOF
 
-# Confere
-grep -E "RESEND|EMAIL_FROM|APP_URL" .env
+# Confere (mostra só os nomes, sem expor a chave)
+grep -oE "^(RESEND_API_KEY|EMAIL_FROM|APP_URL)" .env
 
-# Restart PM2 pra carregar as novas envs
-pm2 restart brm-prod
+# Restart pra carregar as envs novas
+sudo systemctl restart brm-prod
 ```
 
-Em **staging** troca `APP_URL=https://test.brm.tec.br` e `pm2 restart brm-staging`.
+**APP_URL é o endereço da plataforma, não o do site institucional.** Em prod
+é `https://app.brm.tec.br` — `brm.tec.br` é a landing. Se apontar pra landing,
+os links de "defina sua senha" e de reset caem na página de vendas.
+
+Em **staging**: `APP_URL=https://test.brm.tec.br` e `sudo systemctl restart brm-staging`.
+
+> O BRM roda em **systemd**, não em PM2 — `pm2 list` vem vazio nesta máquina.
+> Confirme o nome exato da unidade antes de reiniciar:
+> `systemctl list-units --type=service | grep -i brm`
 
 ## 3. Testar (2 min)
 
@@ -65,7 +72,7 @@ Pra usar `noreply@brm.tec.br`:
    ```
    EMAIL_FROM=noreply@brm.tec.br
    ```
-6. `pm2 restart brm-prod`
+6. `sudo systemctl restart brm-prod`
 
 ## 5. Limites do plano grátis
 
@@ -78,7 +85,7 @@ Ver uso em https://resend.com/emails.
 ## 6. Se der problema
 
 **Cliente não recebeu email:**
-- Cheque `pm2 logs brm-prod --lines 50` — busca "[EmailService]"
+- Cheque `sudo journalctl -u brm-prod -n 200 | grep EmailService`
 - Cheque https://resend.com/emails — mostra cada envio + status
 - Cheque spam do cliente
 
