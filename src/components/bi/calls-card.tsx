@@ -66,12 +66,14 @@ export function CallsCard({ calls }: { calls: BiOverview["calls"] }) {
             </div>
           </div>
 
-          {/* Sentido: quem ligou pra quem. */}
+          {/* As recebidas saem de ligações menos feitas, e as atendidas do
+              total menos as não atendidas — mostrar os quatro deixava o card
+              redundante sem dizer nada a mais. */}
           <div className="mt-auto grid grid-cols-3 border-t pt-2.5">
             <Metrica
               valor={total}
               rotulo="ligações"
-              ajuda="Todas as ligações do período, feitas e recebidas."
+              ajuda={`Todas as ligações do período: ${fmtInt(made)} feitas e ${fmtInt(received)} recebidas.`}
               className="pr-2"
             />
             <Metrica
@@ -81,25 +83,9 @@ export function CallsCard({ calls }: { calls: BiOverview["calls"] }) {
               className="border-l px-2"
             />
             <Metrica
-              valor={received}
-              rotulo="recebidas"
-              ajuda="Ligações que o cliente fez para o corretor."
-              className="border-l pl-2"
-            />
-          </div>
-
-          {/* Desfecho: deu conversa ou não. */}
-          <div className="grid grid-cols-2 border-t pt-2.5">
-            <Metrica
-              valor={answered}
-              rotulo="atendidas"
-              ajuda="Ligações em que as duas pontas se falaram — essas são conversa, não tentativa."
-              className="pr-2"
-            />
-            <Metrica
               valor={missed}
               rotulo="não atendidas"
-              ajuda="Tocaram e ninguém atendeu, recusou ou cancelou. Cada uma é um contato que não aconteceu."
+              ajuda={`Tocaram e ninguém atendeu, recusou ou cancelou. As outras ${fmtInt(answered)} viraram conversa.`}
               className="border-l pl-2"
             />
           </div>
