@@ -5,6 +5,7 @@ import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   DEFAULT_CONNECTION_CONFIG,
+  ALL_WA_PATCH_NAMES,
   fetchLatestBaileysVersion,
   downloadMediaMessage,
 } from '@whiskeysockets/baileys'
@@ -410,6 +411,18 @@ class BaileysSession {
   /** Teto de linhas de instrumentação de sincronização, pra não inundar o log. */
   private contadorSyncLog = 0
 
+  /** Timer da busca periódica de atualizações. Ver iniciarBuscaDeAtualizacoes(). */
+  private timerBuscaAtualizacoes?: ReturnType<typeof setInterval>
+
+  /**
+   * De quanto em quanto tempo buscamos atualizações do WhatsApp.
+   *
+   * 60s é o compromisso: a ligação aparece na conversa em no máximo um
+   * minuto, e a consulta é barata quando não há nada novo (o servidor
+   * responde "nenhuma mudança desde a versão X").
+   */
+  private static readonly INTERVALO_BUSCA_MS = 60_000
+
   /**
    * Quanto esperamos, depois do fim da ligação, antes de gravá-la.
    *
@@ -464,6 +477,41 @@ class BaileysSession {
         console.error(`[Baileys] falha ao salvar credenciais user=${this.ownerUserId}:`, erroFinal)
       }
     }
+  }
+
+  /**
+   * Busca periodicamente as atualizações de estado do WhatsApp.
+   *
+   * O WhatsApp deveria AVISAR quando algo muda (notificação `server_sync`), e
+   * só então o Baileys busca. Medido no servidor: esse aviso nunca chega a
+   * esta sessão — zero notificações e zero buscas desde a conexão. Resultado:
+   * o canal por onde viaja o registro das ligações FEITAS fica mudo, e nada
+   * do que foi implementado pra lê-lo tem chance de rodar.
+   *
+   * Então deixamos de esperar o aviso e perguntamos nós mesmos. É a mesma
+   * função que o Baileys usa na conexão inicial, só que repetida — a consulta
+   * é incremental: pede o que mudou desde a última versão conhecida, e volta
+   * vazia quando não há nada.
+   */
+  private iniciarBuscaDeAtualizacoes(): void {
+    if (this.timerBuscaAtualizacoes) return
+    this.timerBuscaAtualizacoes = setInterval(() => {
+      const sock = this.sock as any
+      if (!sock?.resyncAppState) return
+      // Uma coleção por vez: se uma falhar, as outras seguem.
+      for (const colecao of ALL_WA_PATCH_NAMES) {
+        Promise.resolve(sock.resyncAppState([colecao], false)).catch((err: unknown) => {
+          console.warn(`[Baileys] busca de atualizacoes falhou (${colecao}):`, (err as Error)?.message ?? err)
+        })
+      }
+    }, BaileysSession.INTERVALO_BUSCA_MS)
+    console.log(`[Baileys] busca periodica de atualizacoes ativa user=${this.ownerUserId}`)
+  }
+
+  private pararBuscaDeAtualizacoes(): void {
+    if (!this.timerBuscaAtualizacoes) return
+    clearInterval(this.timerBuscaAtualizacoes)
+    this.timerBuscaAtualizacoes = undefined
   }
 
   /**
@@ -720,6 +768,7 @@ class BaileysSession {
   }
 
   async disconnect(): Promise<void> {
+    this.pararBuscaDeAtualizacoes()
     if (this.sock) {
       try {
         await this.sock.logout()
@@ -773,9 +822,14 @@ class BaileysSession {
           .upsertInternal(this.ownerUserId, phoneNumber, displayName)
           .catch((error) => console.error('[Baileys] Erro upserting session:', error))
       }
+
+      this.iniciarBuscaDeAtualizacoes()
     }
 
     if (connection === 'close') {
+      // O socket morreu; o timer apontaria pra um socket que não existe mais.
+      // A reconexão chama iniciarBuscaDeAtualizacoes() de novo ao abrir.
+      this.pararBuscaDeAtualizacoes()
       const statusCode = (lastDisconnect?.error as Boom)?.output?.statusCode
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut
       console.log(
