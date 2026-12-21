@@ -1,0 +1,13 @@
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js b/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
+index 57f97a0..8b7a7df 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/validate-connection.js
+@@ -89,7 +89,7 @@ export const generateRegistrationNode = ({ registrationId, signedPreKey, signedI
+             storageQuotaMb: 10240,
+             inlineInitialPayloadInE2EeMsg: true,
+             recentSyncDaysLimit: undefined,
+-            supportCallLogHistory: false,
++            supportCallLogHistory: true,
+             supportBotUserAgentChatHistory: true,
+             supportCagReactionsAndPolls: true,
+             supportBizHostedMsg: true,
