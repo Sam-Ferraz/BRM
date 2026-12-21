@@ -761,6 +761,11 @@ export interface BiSecretaryRow {
  * corretor tocando fora do app não chega aqui.
  */
 export interface BiCallTotals {
+  /** Todas as ligações do período, nos dois sentidos. */
+  total: number
+  /** Feitas pelo corretor (saída). */
+  made: number
+  /** Recebidas do cliente (entrada). */
   received: number
   answered: number
   missed: number

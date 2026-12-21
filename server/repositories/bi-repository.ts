@@ -332,7 +332,9 @@ export class BiRepository extends BaseRepository {
 
       const result = await client.query(
         `SELECT
-           COUNT(*)::int                                                      AS received,
+           COUNT(*)::int                                                      AS total,
+           COUNT(*) FILTER (WHERE m.direction = 'outbound')::int              AS made,
+           COUNT(*) FILTER (WHERE m.direction = 'inbound')::int               AS received,
            COUNT(*) FILTER (WHERE m.media_type IN ('call_answered','call_short'))::int AS answered,
            COUNT(*) FILTER (WHERE m.media_type = 'call_missed')::int          AS missed,
            COALESCE(ROUND(SUM(m.call_duration_sec) / 60.0), 0)::int           AS answered_minutes
@@ -345,6 +347,8 @@ export class BiRepository extends BaseRepository {
       )
       const row = result.rows[0]
       return {
+        total: row?.total ?? 0,
+        made: row?.made ?? 0,
         received: row?.received ?? 0,
         answered: row?.answered ?? 0,
         missed: row?.missed ?? 0,
