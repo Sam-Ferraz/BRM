@@ -330,6 +330,26 @@ export class BaileysWhatsAppProvider implements WhatsAppProvider {
 // BaileysSession — uma sessão (socket) por usuário do BRM
 // ===========================================================================
 
+/** Rastreio de uma ligação do momento do toque até a gravação. */
+type CallInFlight = {
+  offerAt: number
+  /** Horário do 'accept' (campo `date` do evento), em ms. */
+  acceptAt?: number
+  /** Horário do primeiro evento de encerramento, em ms. */
+  endAt?: number
+  endStatus?: string
+  remoteJid: string
+  /**
+   * Telefone real do chamador (campo `callerPn` do evento). O WhatsApp só
+   * manda no 'offer'; no 'terminate', que é quando gravamos, ele não vem.
+   * Por isso fica guardado aqui desde o começo da chamada.
+   */
+  callerPn?: string
+  isVideo: boolean
+  persisted: boolean
+  flushTimer?: ReturnType<typeof setTimeout>
+}
+
 class BaileysSession {
   state: SessionState = { status: 'idle' }
   sock: WASocket | null = null
@@ -344,20 +364,27 @@ class BaileysSession {
    * (offer, accept, timeout, reject, terminate) com o mesmo call.id —
    * precisamos rastrear ate o fim pra calcular duracao e decidir se virou
    * atendimento. Limpamos entradas antigas (>5min) pra nao vazar.
+   *
+   * A entrada NÃO é apagada quando a ligação termina: ela fica com
+   * `persisted: true` até a limpeza por idade. É isso que impede a mesma
+   * ligação de ser gravada duas vezes quando o WhatsApp manda 'reject' e
+   * 'terminate' para o mesmo call.id (acontecia, e duplicava na conversa).
    */
-  private callsInFlight = new Map<string, {
-    offerAt: number
-    acceptAt?: number
-    remoteJid: string
-    /**
-     * Telefone real do chamador (campo `callerPn` do evento). O WhatsApp só
-     * manda no 'offer'; no 'terminate', que é quando gravamos, ele não vem.
-     * Por isso fica guardado aqui desde o começo da chamada.
-     */
-    callerPn?: string
-    isVideo: boolean
-    persisted: boolean
-  }>()
+  private callsInFlight = new Map<string, CallInFlight>()
+
+  /**
+   * Quanto esperamos, depois do fim da ligação, antes de gravá-la.
+   *
+   * O WhatsApp entrega os eventos FORA DE ORDEM: o 'accept' (atendeu) chega
+   * DEPOIS do 'terminate' (desligou) — observado no log de produção, tanto
+   * no mesmo segundo quanto 16s depois. Gravando na hora do 'terminate',
+   * toda ligação virava "Não atendida", inclusive as atendidas.
+   *
+   * Então o encerramento só agenda a gravação; se o 'accept' aparecer dentro
+   * dessa janela, ele entra na conta. O preço é o registro surgir na conversa
+   * alguns segundos depois da ligação — invisível na prática.
+   */
+  private static readonly CALL_FLUSH_GRACE_MS = 20_000
 
   constructor(
     ownerUserId: number,
@@ -860,9 +887,11 @@ class BaileysSession {
   private async handleCalls(calls: any[]): Promise<void> {
     const parent = (BaileysWhatsAppProvider as any).__lastInstance as BaileysWhatsAppProvider | undefined
     const now = Date.now()
-    // Limpa calls orfas antigas (>5min sem terminate)
+    // Limpa calls antigas (>5min). Uma com gravação agendada é poupada: o
+    // prazo da carência é de segundos, mas apagar a entrada antes dele
+    // cancelaria a gravação da ligação.
     for (const [id, c] of this.callsInFlight) {
-      if (now - c.offerAt > 5 * 60_000) this.callsInFlight.delete(id)
+      if (now - c.offerAt > 5 * 60_000 && !c.flushTimer) this.callsInFlight.delete(id)
     }
 
     for (const call of calls || []) {
@@ -876,89 +905,138 @@ class BaileysSession {
       )
       if (!callId || !remoteJid || remoteJid.endsWith('@g.us')) continue
 
-      // OFFER: guarda state (ainda nao persiste; aguarda terminate pra saber tipo)
+      // Horário do próprio WhatsApp. O relógio de chegada do evento não serve
+      // pra medir duração porque os eventos chegam fora de ordem.
+      const eventoEm = call.date instanceof Date ? call.date.getTime() : now
+
+      // OFFER: guarda state (ainda nao persiste; aguarda o fim pra saber tipo)
       if (status === 'offer') {
-        this.callsInFlight.set(callId, {
-          offerAt: now,
-          remoteJid,
-          callerPn: call.callerPn,
-          isVideo: !!call.isVideo,
-          persisted: false,
-        })
-        continue
-      }
-      // ACCEPT: marca timestamp de atendimento
-      if (status === 'accept') {
-        const existing = this.callsInFlight.get(callId)
-        if (existing) existing.acceptAt = now
-        continue
-      }
-      // TERMINATE / TIMEOUT / REJECT: calcula duracao e persiste a msg
-      if (status === 'terminate' || status === 'timeout' || status === 'reject') {
-        const tracked = this.callsInFlight.get(callId)
-        this.callsInFlight.delete(callId)
-        // Se nao temos offer tracked (restart do server, etc), ainda assim
-        // tentamos persistir como missed usando dados do evento atual.
-        const isVideo = tracked?.isVideo ?? !!call.isVideo
-        const acceptAt = tracked?.acceptAt
-        const durationSec = acceptAt ? Math.round((now - acceptAt) / 1000) : 0
-        const wasAnswered = !!acceptAt && durationSec > 0
-
-        let mediaType: 'call_missed' | 'call_short' | 'call_answered'
-        let label: string
-        if (!wasAnswered) {
-          mediaType = 'call_missed'
-          label = 'Nao atendida'
-        } else if (durationSec <= 2) {
-          mediaType = 'call_short'
-          label = `Atendida ${durationSec}s`
-        } else {
-          mediaType = 'call_answered'
-          const min = Math.floor(durationSec / 60)
-          const sec = durationSec % 60
-          label = min > 0 ? `${min}min ${sec}s` : `${sec}s`
-        }
-
-        // `from` pode vir como LID ('XXXX@lid') — identificador opaco da
-        // migração de LID do WhatsApp. Extrair o telefone dele produz um
-        // número que não existe (14 dígitos, DDI inválido), e a ligação abre
-        // uma CONVERSA ÓRFÃ em vez de entrar na conversa real do contato —
-        // foi assim que as ligações sumiram da tela.
-        //
-        // `callerPn` é o campo do próprio Baileys com o número de verdade.
-        // Mesma precedência que handleMessages já usava pra mensagens.
-        const jidParaTelefone = tracked?.callerPn || call.callerPn || remoteJid
-        const fromPhone = extractPhoneFromJid(jidParaTelefone)
-        if (parent && remoteJid.endsWith('@lid')) parent.logEvent(
-          this.ownerUserId,
-          'call_lid_resolvido',
-          `lid=${remoteJid} callerPn=${tracked?.callerPn ?? call.callerPn ?? 'ausente'} phone=${fromPhone}`
-        )
-        const kind = isVideo ? 'Videochamada' : 'Ligacao de voz'
-        try {
-          await this.incoming({
-            ownerUserId: this.ownerUserId,
-            fromPhone: fromPhone || remoteJid,
-            fromName: null,
-            content: `📞 ${kind} — ${label}`,
-            providerMessageId: callId,
-            mediaUrl: null,
-            mediaType,
-            callDurationSec: wasAnswered ? durationSec : null,
-            // sock.ev.on('call') so emite INBOUND no Baileys 7.x
-            direction: 'inbound',
+        if (!this.callsInFlight.has(callId)) {
+          this.callsInFlight.set(callId, {
+            offerAt: eventoEm,
+            remoteJid,
+            callerPn: call.callerPn,
+            isVideo: !!call.isVideo,
+            persisted: false,
           })
-          if (parent) parent.logEvent(
-            this.ownerUserId,
-            'call_persisted_via_ev',
-            `phone=${fromPhone} mediaType=${mediaType} durationSec=${durationSec} status=${status}`
-          )
-        } catch (err) {
-          console.error('[Baileys] Erro persistindo evento de call:', err)
-          if (parent) parent.logEvent(this.ownerUserId, 'call_ev_error', String((err as Error)?.message || err))
         }
         continue
       }
+      // ACCEPT: marca o momento do atendimento. Pode chegar DEPOIS do
+      // terminate — por isso a gravação espera a janela de carência.
+      if (status === 'accept') {
+        const existing = this.callsInFlight.get(callId) ?? this.trackCall(callId, call, remoteJid, eventoEm)
+        existing.acceptAt = eventoEm
+        if (parent && existing.endAt) parent.logEvent(
+          this.ownerUserId,
+          'call_accept_tardio',
+          `id=${callId} accept chegou ${existing.endAt - eventoEm}ms depois do fim persisted=${existing.persisted}`
+        )
+        continue
+      }
+      // TERMINATE / TIMEOUT / REJECT: agenda a gravação. Não grava agora:
+      // o 'accept' ainda pode estar a caminho.
+      if (status === 'terminate' || status === 'timeout' || status === 'reject') {
+        const tracked = this.callsInFlight.get(callId) ?? this.trackCall(callId, call, remoteJid, eventoEm)
+        if (tracked.persisted || tracked.flushTimer) continue // já gravada ou já agendada
+        tracked.endAt = eventoEm
+        tracked.endStatus = status
+        tracked.flushTimer = setTimeout(
+          () => { void this.flushCall(callId) },
+          BaileysSession.CALL_FLUSH_GRACE_MS,
+        )
+        continue
+      }
+    }
+  }
+
+  /** Cria o rastreio de uma ligação que não tinha 'offer' (restart, evento perdido). */
+  private trackCall(callId: string, call: any, remoteJid: string, eventoEm: number): CallInFlight {
+    const entry: CallInFlight = {
+      offerAt: eventoEm,
+      remoteJid,
+      callerPn: call.callerPn as string | undefined,
+      isVideo: !!call.isVideo,
+      persisted: false,
+    }
+    this.callsInFlight.set(callId, entry)
+    return entry
+  }
+
+  /**
+   * Fecha a conta da ligação e grava — uma vez só por call.id.
+   * Roda depois da janela de carência, já com o 'accept' em mãos se ele veio.
+   */
+  private async flushCall(callId: string): Promise<void> {
+    const parent = (BaileysWhatsAppProvider as any).__lastInstance as BaileysWhatsAppProvider | undefined
+    const tracked = this.callsInFlight.get(callId)
+    if (!tracked || tracked.persisted) return
+    tracked.persisted = true
+    tracked.flushTimer = undefined
+
+    const { acceptAt, endAt, remoteJid } = tracked
+    const wasAnswered = acceptAt != null
+    // Duração só é confiável quando os dois horários do WhatsApp batem na
+    // ordem certa. Fora disso, a ligação foi atendida mas não sabemos por
+    // quanto tempo — e dizer "0s" seria inventar.
+    const durationSec = wasAnswered && endAt != null && endAt > acceptAt
+      ? Math.round((endAt - acceptAt) / 1000)
+      : null
+
+    let mediaType: 'call_missed' | 'call_short' | 'call_answered'
+    let label: string
+    if (!wasAnswered) {
+      mediaType = 'call_missed'
+      label = 'Nao atendida'
+    } else if (durationSec == null) {
+      mediaType = 'call_answered'
+      label = 'Atendida'
+    } else if (durationSec <= 2) {
+      mediaType = 'call_short'
+      label = `Atendida ${durationSec}s`
+    } else {
+      mediaType = 'call_answered'
+      const min = Math.floor(durationSec / 60)
+      const sec = durationSec % 60
+      label = min > 0 ? `${min}min ${sec}s` : `${sec}s`
+    }
+
+    // `from` pode vir como LID ('XXXX@lid') — identificador opaco da
+    // migração de LID do WhatsApp. Extrair o telefone dele produz um
+    // número que não existe (14 dígitos, DDI inválido), e a ligação abre
+    // uma CONVERSA ÓRFÃ em vez de entrar na conversa real do contato —
+    // foi assim que as ligações sumiram da tela.
+    //
+    // `callerPn` é o campo do próprio Baileys com o número de verdade.
+    // Mesma precedência que handleMessages já usava pra mensagens.
+    const fromPhone = extractPhoneFromJid(tracked.callerPn || remoteJid)
+    if (parent && remoteJid.endsWith('@lid')) parent.logEvent(
+      this.ownerUserId,
+      'call_lid_resolvido',
+      `lid=${remoteJid} callerPn=${tracked.callerPn ?? 'ausente'} phone=${fromPhone}`
+    )
+    const kind = tracked.isVideo ? 'Videochamada' : 'Ligacao de voz'
+    try {
+      await this.incoming({
+        ownerUserId: this.ownerUserId,
+        fromPhone: fromPhone || remoteJid,
+        fromName: null,
+        content: `📞 ${kind} — ${label}`,
+        providerMessageId: callId,
+        mediaUrl: null,
+        mediaType,
+        callDurationSec: durationSec,
+        // sock.ev.on('call') so emite INBOUND no Baileys 7.x
+        direction: 'inbound',
+      })
+      if (parent) parent.logEvent(
+        this.ownerUserId,
+        'call_persisted_via_ev',
+        `phone=${fromPhone} mediaType=${mediaType} durationSec=${durationSec ?? 'desconhecida'} status=${tracked.endStatus}`
+      )
+    } catch (err) {
+      console.error('[Baileys] Erro persistindo evento de call:', err)
+      if (parent) parent.logEvent(this.ownerUserId, 'call_ev_error', String((err as Error)?.message || err))
     }
   }
 }
