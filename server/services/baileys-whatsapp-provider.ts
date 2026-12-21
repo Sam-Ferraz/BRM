@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
+  DEFAULT_CONNECTION_CONFIG,
   fetchLatestBaileysVersion,
   downloadMediaMessage,
 } from '@whiskeysockets/baileys'
@@ -336,6 +337,34 @@ export class BaileysWhatsAppProvider implements WhatsAppProvider {
 // BaileysSession — uma sessão (socket) por usuário do BRM
 // ===========================================================================
 
+/**
+ * Desfecho da ligação, como o WhatsApp o classifica (proto CallLogRecord).
+ * Os números são os valores do enum CallResult.
+ *
+ * Fora desta tabela ficam, de propósito: INVALID (5), UPCOMING (7) e
+ * ONGOING (10) — chamada inválida, agendada ou ainda em curso não é
+ * registro de ligação acontecida.
+ */
+const RESULTADO_LIGACAO: Record<number, { atendida: boolean; rotulo: string }> = {
+  0: { atendida: true, rotulo: 'Atendida' },        // CONNECTED
+  3: { atendida: true, rotulo: 'Atendida' },        // ACCEPTEDELSEWHERE — atendida em outro aparelho
+  1: { atendida: false, rotulo: 'Recusada' },       // REJECTED
+  2: { atendida: false, rotulo: 'Cancelada' },      // CANCELLED
+  9: { atendida: false, rotulo: 'Cancelada' },      // ABANDONED
+  4: { atendida: false, rotulo: 'Nao atendida' },   // MISSED
+  6: { atendida: false, rotulo: 'Indisponivel' },   // UNAVAILABLE
+  8: { atendida: false, rotulo: 'Falhou' },         // FAILED
+}
+
+/** Converte number | Long | string do protobuf num número comum. */
+function numeroDoProto(valor: unknown): number {
+  if (valor == null) return 0
+  if (typeof valor === 'number') return valor
+  const texto = typeof valor === 'string' ? valor : String((valor as any)?.toString?.() ?? '')
+  const n = Number(texto)
+  return Number.isFinite(n) ? n : 0
+}
+
 /** Rastreio de uma ligação do momento do toque até a gravação. */
 type CallInFlight = {
   offerAt: number
@@ -434,6 +463,125 @@ class BaileysSession {
     }
   }
 
+  /**
+   * Envolve o logger do Baileys para capturar o registro de chamadas.
+   *
+   * As ligações FEITAS pelo celular não chegam pelo evento 'call' (que só
+   * emite entrada). Elas chegam pela sincronização de estado, como uma ação
+   * `callLogAction` — e o Baileys não trata esse tipo: cai no ramo final de
+   * `processSyncAction`, que apenas escreve "unprocessable update" em nível
+   * debug e descarta.
+   *
+   * O logger é o único ponto de entrada que a biblioteca oferece para esse
+   * dado sem alterar o pacote (patch em node_modules se perderia no próximo
+   * `npm install`). Interceptamos a chamada de log, pescamos o registro e
+   * seguimos repassando tudo ao logger original — nada de saída muda.
+   *
+   * Vale notar que a interceptação independe do nível de log configurado: o
+   * Baileys CHAMA logger.debug de qualquer forma; é o logger quem decide se
+   * escreve. Nós vemos a chamada antes dessa decisão.
+   */
+  private envolverLogger(base: any): any {
+    const envolvido: any = {
+      trace: (...args: any[]) => base.trace?.(...args),
+      info: (...args: any[]) => base.info?.(...args),
+      warn: (...args: any[]) => base.warn?.(...args),
+      error: (...args: any[]) => base.error?.(...args),
+      fatal: (...args: any[]) => base.fatal?.(...args),
+      child: (bindings: any) => this.envolverLogger(base.child?.(bindings) ?? base),
+      debug: (obj: any, msg?: string) => {
+        try {
+          if (msg === 'unprocessable update') {
+            const registro = obj?.syncAction?.syncAction?.value?.callLogAction?.callLogRecord
+            // index = [tipo, id, msgId, fromMe] — o id é o JID da conversa.
+            const jidConversa = obj?.syncAction?.index?.[1] ?? obj?.id
+            if (registro) void this.handleCallLogRecord(registro, jidConversa)
+          }
+        } catch (err) {
+          // Falha aqui nunca pode derrubar o socket: isto é um logger.
+          console.error('[Baileys] erro lendo registro de chamada:', err)
+        }
+        return base.debug?.(obj, msg)
+      },
+    }
+    // `level` é propriedade viva no pino: o Baileys lê e às vezes escreve.
+    Object.defineProperty(envolvido, 'level', {
+      get: () => base.level,
+      set: (v) => { base.level = v },
+      enumerable: true,
+    })
+    return envolvido
+  }
+
+  /**
+   * Grava uma ligação a partir do registro que o WhatsApp sincroniza.
+   *
+   * Só trata ligações de SAÍDA. As de entrada já vêm pelo evento 'call',
+   * caminho que funciona e traz o telefone real do chamador; aceitar as duas
+   * fontes para o mesmo sentido só criaria registro duplicado.
+   */
+  private async handleCallLogRecord(record: any, jidConversa?: string): Promise<void> {
+    const parent = (BaileysWhatsAppProvider as any).__lastInstance as BaileysWhatsAppProvider | undefined
+    if (record.isIncoming) return
+
+    const resultado = RESULTADO_LIGACAO[numeroDoProto(record.callResult)]
+    if (!resultado) return // agendada, em curso ou inválida: não é ligação acontecida
+
+    // A sincronização entrega o histórico antigo junto quando a sessão é
+    // pareada de novo. Sem esta guarda, meses de ligações entrariam todas
+    // de uma vez, carimbadas com a data de hoje, no meio das conversas.
+    const inicioMs = numeroDoProto(record.startTime) * 1000
+    if (inicioMs && Date.now() - inicioMs > 10 * 60_000) {
+      if (parent) parent.logEvent(this.ownerUserId, 'call_log_antigo',
+        `callId=${record.callId} inicio=${new Date(inicioMs).toISOString()}`)
+      return
+    }
+
+    const duracaoSec = numeroDoProto(record.duration)
+    let mediaType: 'call_missed' | 'call_short' | 'call_answered'
+    let label: string
+    if (!resultado.atendida) {
+      mediaType = 'call_missed'
+      label = resultado.rotulo
+    } else if (duracaoSec > 2) {
+      mediaType = 'call_answered'
+      const min = Math.floor(duracaoSec / 60)
+      const sec = duracaoSec % 60
+      label = min > 0 ? `${min}min ${sec}s` : `${sec}s`
+    } else if (duracaoSec > 0) {
+      mediaType = 'call_short'
+      label = `Atendida ${duracaoSec}s`
+    } else {
+      mediaType = 'call_answered'
+      label = 'Atendida'
+    }
+
+    const telefone = extractPhoneFromJid(jidConversa || record.callCreatorJid)
+    const kind = record.isVideo ? 'Videochamada' : 'Ligacao de voz'
+    if (parent) parent.logEvent(this.ownerUserId, 'call_log_saida',
+      `phone=${telefone} resultado=${resultado.rotulo} duracao=${duracaoSec}s callId=${record.callId}`)
+
+    if (!telefone) return
+    try {
+      await this.incoming({
+        ownerUserId: this.ownerUserId,
+        fromPhone: telefone,
+        fromName: null,
+        content: `📞 ${kind} — ${label}`,
+        // Mesmo id da chamada: se o registro chegar duas vezes, o
+        // chat-service deduplica por provider_message_id.
+        providerMessageId: record.callId ?? null,
+        mediaUrl: null,
+        mediaType,
+        callDurationSec: resultado.atendida && duracaoSec > 0 ? duracaoSec : null,
+        direction: 'outbound',
+      })
+    } catch (err) {
+      console.error('[Baileys] Erro persistindo registro de chamada:', err)
+      if (parent) parent.logEvent(this.ownerUserId, 'call_log_error', String((err as Error)?.message || err))
+    }
+  }
+
   async connect(): Promise<void> {
     console.log(`[Baileys] connect() start user=${this.ownerUserId}`)
     await fs.mkdir(this.authDir, { recursive: true })
@@ -464,6 +612,9 @@ class BaileysSession {
       version,
       auth: state,
       printQRInTerminal: false,
+      // Logger envolvido — é por ele que o registro de ligações FEITAS
+      // chega até nós. Ver envolverLogger().
+      logger: this.envolverLogger(DEFAULT_CONNECTION_CONFIG.logger),
       // Browser 'Desktop' com nome fixo — o WhatsApp Web trata sockets
       // Desktop com priorizacao mais alta e menos frequencia de kick por
       // idle, comportamento mais estavel pra longo prazo (comparado a
