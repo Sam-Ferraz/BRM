@@ -349,6 +349,12 @@ class BaileysSession {
     offerAt: number
     acceptAt?: number
     remoteJid: string
+    /**
+     * Telefone real do chamador (campo `callerPn` do evento). O WhatsApp só
+     * manda no 'offer'; no 'terminate', que é quando gravamos, ele não vem.
+     * Por isso fica guardado aqui desde o começo da chamada.
+     */
+    callerPn?: string
     isVideo: boolean
     persisted: boolean
   }>()
@@ -875,6 +881,7 @@ class BaileysSession {
         this.callsInFlight.set(callId, {
           offerAt: now,
           remoteJid,
+          callerPn: call.callerPn,
           isVideo: !!call.isVideo,
           persisted: false,
         })
@@ -912,7 +919,21 @@ class BaileysSession {
           label = min > 0 ? `${min}min ${sec}s` : `${sec}s`
         }
 
-        const fromPhone = extractPhoneFromJid(remoteJid)
+        // `from` pode vir como LID ('XXXX@lid') — identificador opaco da
+        // migração de LID do WhatsApp. Extrair o telefone dele produz um
+        // número que não existe (14 dígitos, DDI inválido), e a ligação abre
+        // uma CONVERSA ÓRFÃ em vez de entrar na conversa real do contato —
+        // foi assim que as ligações sumiram da tela.
+        //
+        // `callerPn` é o campo do próprio Baileys com o número de verdade.
+        // Mesma precedência que handleMessages já usava pra mensagens.
+        const jidParaTelefone = tracked?.callerPn || call.callerPn || remoteJid
+        const fromPhone = extractPhoneFromJid(jidParaTelefone)
+        if (parent && remoteJid.endsWith('@lid')) parent.logEvent(
+          this.ownerUserId,
+          'call_lid_resolvido',
+          `lid=${remoteJid} callerPn=${tracked?.callerPn ?? call.callerPn ?? 'ausente'} phone=${fromPhone}`
+        )
         const kind = isVideo ? 'Videochamada' : 'Ligacao de voz'
         try {
           await this.incoming({
