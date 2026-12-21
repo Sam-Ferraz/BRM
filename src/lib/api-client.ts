@@ -272,6 +272,13 @@ export interface BiOverview {
     goals: { appointments: number | null; schedules: number | null; visits: number | null }
   }
   origins: { total: number; previousTotal: number; rows: { origin: string; leads: number; sold: number }[] }
+  /** Ligações do WhatsApp: `received` é o total, `answered` + `missed` o dividem. */
+  calls: {
+    received: number
+    answered: number
+    missed: number
+    answered_minutes: number
+  }
   cadence: {
     total: number
     answered: number

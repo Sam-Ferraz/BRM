@@ -753,6 +753,21 @@ export interface BiSecretaryRow {
   schedules_total: number
 }
 
+/**
+ * Ligações do WhatsApp no período.
+ *
+ * `received` é o total que chegou; `answered` e `missed` o dividem. Só
+ * entram ligações que o WhatsApp registrou de fato — o telefone do
+ * corretor tocando fora do app não chega aqui.
+ */
+export interface BiCallTotals {
+  received: number
+  answered: number
+  missed: number
+  /** Minutos somados das ligações atendidas com duração conhecida. */
+  answered_minutes: number
+}
+
 export interface BiAgendaItemRow {
   kind: 'schedule' | 'event'
   id: number
@@ -811,6 +826,7 @@ export interface BiOverview {
     goals: { appointments: number | null; schedules: number | null; visits: number | null }
   }
   origins: { total: number; previousTotal: number; rows: BiOriginRow[] }
+  calls: BiCallTotals
   cadence: BiCadenceRow & { slaDays: number }
   /** Sempre a visão da conta inteira (setor de secretaria), mesmo com filtro de corretor. */
   secretary: BiSecretaryRow

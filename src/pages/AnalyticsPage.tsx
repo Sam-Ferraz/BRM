@@ -13,6 +13,7 @@ import { FunnelCard } from "@/components/bi/funnel-card"
 import { WorkCard } from "@/components/bi/work-card"
 import { OriginsCard } from "@/components/bi/origins-card"
 import { CadenceCard } from "@/components/bi/cadence-card"
+import { CallsCard } from "@/components/bi/calls-card"
 import { SecretaryCard } from "@/components/bi/secretary-card"
 import { ProposalsCard, VisitsCard } from "@/components/bi/recent-tables"
 import { AgendaStrip } from "@/components/bi/agenda-strip"
@@ -153,6 +154,7 @@ export default function AnalyticsPage() {
                 <div className="grid min-w-0 flex-[999_1_640px] gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(250px, 100%), 1fr))" }}>
                   <OriginsCard origins={data.origins} />
                   <CadenceCard cadence={data.cadence} />
+                  <CallsCard calls={data.calls} />
                   <SecretaryCard secretary={data.secretary} filteredByUser={query.userId !== undefined} />
                 </div>
                 <div className="flex min-w-0 flex-[1_1_360px] [&>section]:flex-1">
@@ -183,6 +185,7 @@ function PageSkeleton() {
       </div>
       <div className="flex flex-wrap gap-3.5">
         <div className="grid min-w-0 flex-[999_1_640px] gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(250px, 100%), 1fr))" }}>
+          <Skeleton className="h-[310px] rounded-2xl" />
           <Skeleton className="h-[310px] rounded-2xl" />
           <Skeleton className="h-[310px] rounded-2xl" />
           <Skeleton className="h-[310px] rounded-2xl" />

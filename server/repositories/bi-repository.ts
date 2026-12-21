@@ -2,6 +2,7 @@ import { BaseRepository } from './base-repository.js'
 import type {
   BiAgendaItemRow,
   BiCadenceRow,
+  BiCallTotals,
   BiFunnelCounts,
   BiJourneyRow,
   BiOriginRow,
@@ -312,6 +313,48 @@ export class BiRepository extends BaseRepository {
    * Secretaria: IA de pré-atendimento (usuário virtual do agente) e SDRs
    * (role 'sdr'). Sempre na visão da conta inteira.
    */
+  /**
+   * Ligações do WhatsApp no período.
+   *
+   * O filtro por corretor passa por conversations.owner_user_id: `messages`
+   * não guarda dono, quem tem é a conversa.
+   *
+   * `call_short` (atendida e desligada em até 2s) conta como atendida — foi
+   * atendida de fato, só durou pouco. E a soma de minutos ignora as ligações
+   * sem duração conhecida, em vez de tratá-las como zero.
+   */
+  async getCalls(accountId: number, params: BiPeriodParams): Promise<BiCallTotals> {
+    const client = await this.getClient()
+    try {
+      await client.query("SET TIMEZONE = 'UTC'")
+      const values: any[] = [accountId, params.from, params.to, params.timezone]
+      const uid = params.userId ? `$${values.push(params.userId)}` : null
+
+      const result = await client.query(
+        `SELECT
+           COUNT(*)::int                                                      AS received,
+           COUNT(*) FILTER (WHERE m.media_type IN ('call_answered','call_short'))::int AS answered,
+           COUNT(*) FILTER (WHERE m.media_type = 'call_missed')::int          AS missed,
+           COALESCE(ROUND(SUM(m.call_duration_sec) / 60.0), 0)::int           AS answered_minutes
+          FROM messages m
+          JOIN conversations c ON c.id = m.conversation_id
+         WHERE m.account_id = $1${uid ? ` AND c.owner_user_id = ${uid}` : ''}
+           AND m.media_type IN ('call_missed', 'call_short', 'call_answered')
+           AND timezone($4, m.sent_at AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date`,
+        values
+      )
+      const row = result.rows[0]
+      return {
+        received: row?.received ?? 0,
+        answered: row?.answered ?? 0,
+        missed: row?.missed ?? 0,
+        answered_minutes: row?.answered_minutes ?? 0,
+      }
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
   async getSecretary(accountId: number, params: BiPeriodParams): Promise<BiSecretaryRow> {
     const client = await this.getClient()
     try {

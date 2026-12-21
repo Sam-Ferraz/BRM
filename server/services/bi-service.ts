@@ -115,6 +115,7 @@ export class BiService {
       monthlyGoals,
       origins,
       previousTotal,
+      calls,
       cadence,
       secretary,
       agendaRows,
@@ -126,6 +127,7 @@ export class BiService {
       this.managedUserRepository.sumMonthlyGoal(accountId, period.userId),
       this.biRepository.getOrigins(accountId, period),
       this.biRepository.countNewDeals(accountId, previous),
+      this.biRepository.getCalls(accountId, period),
       this.biRepository.getCadence(accountId, period, CADENCE_SLA_DAYS),
       // Secretaria (IA + SDR) é sempre a visão da conta: é o setor, não o corretor.
       this.biRepository.getSecretary(accountId, period),
@@ -174,6 +176,7 @@ export class BiService {
         previousTotal,
         rows: origins,
       },
+      calls,
       cadence: { ...cadence, slaDays: CADENCE_SLA_DAYS },
       secretary,
       agenda: { start: agendaStart, end: agendaEnd, counts, items },
