@@ -498,11 +498,18 @@ class BaileysSession {
     this.timerBuscaAtualizacoes = setInterval(() => {
       const sock = this.sock as any
       if (!sock?.resyncAppState) return
+      // `resyncAppState` desiste em silêncio quando o canal de estado não
+      // está ativo — ela só age se `ws.isOpen` for verdadeiro. Sem registrar
+      // isso, "não aconteceu nada" e "nem tentou" ficam indistinguíveis, que
+      // foi o que me travou por horas aqui.
+      const wsAberto = !!sock?.ws?.isOpen
       // Uma coleção por vez: se uma falhar, as outras seguem.
       for (const colecao of ALL_WA_PATCH_NAMES) {
-        Promise.resolve(sock.resyncAppState([colecao], false)).catch((err: unknown) => {
-          console.warn(`[Baileys] busca de atualizacoes falhou (${colecao}):`, (err as Error)?.message ?? err)
-        })
+        Promise.resolve(sock.resyncAppState([colecao], false))
+          .then(() => console.log(`[Baileys][busca] colecao=${colecao} wsAberto=${wsAberto} ok`))
+          .catch((err: unknown) =>
+            console.warn(`[Baileys][busca] colecao=${colecao} wsAberto=${wsAberto} erro=${(err as Error)?.message ?? err}`)
+          )
       }
     }, BaileysSession.INTERVALO_BUSCA_MS)
     console.log(`[Baileys] busca periodica de atualizacoes ativa user=${this.ownerUserId}`)
