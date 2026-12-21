@@ -136,6 +136,7 @@ export class BiService {
         end: agendaEnd,
         timezone: period.timezone,
         userId: period.userId,
+        origin: period.origin,
       }),
       this.biRepository.getRecentProposals(accountId, period),
       this.biRepository.getRecentVisits(accountId, period),

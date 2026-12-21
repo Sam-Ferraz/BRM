@@ -379,6 +379,8 @@ export interface BiPeriodQuery {
   to: string
   timezone: string
   userId?: number
+  /** Origem do cliente; 'unknown' para quem foi cadastrado sem origem. */
+  origin?: string
 }
 
 export interface PermissionsMatrix {
@@ -914,6 +916,7 @@ export const api = {
     getOverview: async (params: BiPeriodQuery): Promise<BiOverview> => {
       const search = new URLSearchParams({ from: params.from, to: params.to, timezone: params.timezone })
       if (params.userId != null) search.append('userId', String(params.userId))
+      if (params.origin) search.append('origin', params.origin)
       return apiClient.get<BiOverview>(`/bi/overview?${search.toString()}`)
     },
     getJourney: async (
@@ -921,6 +924,7 @@ export const api = {
     ): Promise<BiJourneyResponse> => {
       const search = new URLSearchParams({ from: params.from, to: params.to, timezone: params.timezone })
       if (params.userId != null) search.append('userId', String(params.userId))
+      if (params.origin) search.append('origin', params.origin)
       if (params.filter === 'no_action') search.append('filter', 'no_action')
       if (params.search) search.append('search', params.search)
       if (params.limit != null) search.append('limit', String(params.limit))

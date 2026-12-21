@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { UserFilter, UserFilterValue } from "@/components/analytics/user-filter"
+import { OriginFilter, OriginFilterValue } from "@/components/analytics/origin-filter"
 import { useTimezone } from "@/hooks/use-timezone"
 import { api, BiOverview, BiPeriodQuery } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
@@ -32,6 +33,7 @@ export default function AnalyticsPage() {
   const timezone = useTimezone()
   const [periodKey, setPeriodKey] = useState<BiPeriodKey>("30d")
   const [selectedUser, setSelectedUser] = useState<UserFilterValue>("all")
+  const [selectedOrigin, setSelectedOrigin] = useState<OriginFilterValue>("all")
   const [data, setData] = useState<BiOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -41,8 +43,13 @@ export default function AnalyticsPage() {
 
   const range = useMemo(() => periodRange(periodKey, timezone), [periodKey, timezone])
   const query = useMemo<BiPeriodQuery>(
-    () => ({ ...range, timezone, userId: selectedUser === "all" ? undefined : selectedUser }),
-    [range, timezone, selectedUser]
+    () => ({
+      ...range,
+      timezone,
+      userId: selectedUser === "all" ? undefined : selectedUser,
+      origin: selectedOrigin === "all" ? undefined : selectedOrigin,
+    }),
+    [range, timezone, selectedUser, selectedOrigin]
   )
 
   useEffect(() => {
@@ -111,6 +118,7 @@ export default function AnalyticsPage() {
             </div>
             <span className="text-[13px] text-muted-foreground">{fmtRange(range.from, range.to)}</span>
             <UserFilter value={selectedUser} onChange={setSelectedUser} className="h-9 w-[210px]" />
+            <OriginFilter value={selectedOrigin} onChange={setSelectedOrigin} className="h-9 w-[190px]" />
 
             <Button
               className="ml-auto h-9 gap-2"

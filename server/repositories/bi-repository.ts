@@ -28,6 +28,65 @@ export interface BiPeriodParams {
   to: string
   timezone: string
   userId?: number
+  /**
+   * Origem do cliente ('online_lead', 'referral', …, ou 'unknown' para quem
+   * foi cadastrado sem origem). Já validada contra lista fechada na rota.
+   */
+  origin?: string
+}
+
+/**
+ * Monta a cláusula de origem para uma tabela que tenha a coluna.
+ *
+ * A origem mora em dois lugares: `deals.client_origin` (congelada quando o
+ * negócio nasce) e `clients.origin` (a atual). Os blocos de negócio usam a
+ * primeira, os de conversa a segunda — é a origem que valia para aquele
+ * registro, que é o que o gestor espera ver.
+ *
+ * 'unknown' cobre nulo e string vazia, espelhando o COALESCE do getOrigins:
+ * sem isso, filtrar por "sem origem" não traria nada.
+ *
+ * Empurra o valor para `values` e devolve o SQL (ou string vazia).
+ */
+function clausulaOrigem(origem: string | undefined, coluna: string, values: any[]): string {
+  if (!origem) return ''
+  if (origem === 'unknown') return ` AND COALESCE(NULLIF(${coluna}, ''), 'unknown') = 'unknown'`
+  values.push(origem)
+  return ` AND ${coluna} = $${values.length}`
+}
+
+/**
+ * Cláusula de origem para tabelas que só chegam ao cliente por uma referência
+ * (compromissos, propostas, vendas → `deals`; conversas → `clients`).
+ *
+ * O registro SEM referência conta como "sem origem": um compromisso solto,
+ * sem negócio, é exatamente o caso que o filtro 'unknown' procura. Tratá-lo
+ * como não-correspondente faria o total de "sem origem" mentir para menos.
+ */
+function clausulaOrigemPorReferencia(
+  origem: string | undefined,
+  params: { fk: string; tabela: string; coluna: string; alias: string },
+  values: any[]
+): string {
+  if (!origem) return ''
+  const { fk, tabela, coluna, alias } = params
+  const existe = (cond: string) => `EXISTS (SELECT 1 FROM ${tabela} ${alias} WHERE ${alias}.id = ${fk}${cond})`
+  if (origem === 'unknown') {
+    const semOrigem = ` AND COALESCE(NULLIF(${alias}.${coluna}, ''), 'unknown') = 'unknown'`
+    return ` AND (${fk} IS NULL OR ${existe(semOrigem)})`
+  }
+  values.push(origem)
+  return ` AND ${existe(` AND ${alias}.${coluna} = $${values.length}`)}`
+}
+
+/** Origem a partir do negócio ligado ao registro (compromisso, proposta, venda). */
+function origemViaDeal(origem: string | undefined, fk: string, values: any[]): string {
+  return clausulaOrigemPorReferencia(origem, { fk, tabela: 'deals', coluna: 'client_origin', alias: 'dor' }, values)
+}
+
+/** Origem a partir do cliente ligado à conversa. */
+function origemViaCliente(origem: string | undefined, fk: string, values: any[]): string {
+  return clausulaOrigemPorReferencia(origem, { fk, tabela: 'clients', coluna: 'origin', alias: 'cor' }, values)
 }
 
 /**
@@ -100,6 +159,7 @@ export class BiRepository extends BaseRepository {
         values.push(params.userId)
         userClause = ` AND d.user_id = $${values.length}`
       }
+      userClause += clausulaOrigem(params.origin, 'd.client_origin', values)
       const result = await client.query(
         `WITH reached AS (
            SELECT ${REACHED_STAGE_SQL('d')} AS stage
@@ -137,29 +197,39 @@ export class BiRepository extends BaseRepository {
       await client.query("SET TIMEZONE = 'UTC'")
       const values: any[] = [accountId, params.from, params.to, params.timezone]
       const uid = params.userId ? `$${values.push(params.userId)}` : null
+      // Compromissos, propostas e vendas chegam à origem pelo negócio; o
+      // último ramo das vendas já parte de `deals`, então filtra direto.
+      const origemAppt = origemViaDeal(params.origin, 'a.deal_id', values)
+      const origemProp = origemViaDeal(params.origin, 'p.deal_id', values)
+      const origemSale = origemViaDeal(params.origin, 's.deal_id', values)
+      const origemDeal = clausulaOrigem(params.origin, 'd.client_origin', values)
 
       const result = await client.query(
         `SELECT
            (SELECT COUNT(*) FILTER (WHERE a.answered)
               FROM appointments a
              WHERE a.account_id = $1${uid ? ` AND a.user_id = ${uid}` : ''}
+               ${origemAppt}
                AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
            )::int AS appointments,
            (SELECT COUNT(*)
               FROM appointments a
              WHERE a.account_id = $1${uid ? ` AND a.user_id = ${uid}` : ''}
+               ${origemAppt}
                AND a.type = 'schedule'
                AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
            )::int AS schedules,
            (SELECT COUNT(*)
               FROM appointments a
              WHERE a.account_id = $1${uid ? ` AND a.user_id = ${uid}` : ''}
+               ${origemAppt}
                AND a.type = 'visit' AND a.answered
                AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
            )::int AS visits,
            (SELECT COUNT(*)
               FROM proposals p
              WHERE p.account_id = $1${uid ? ` AND p.user_id = ${uid}` : ''}
+               ${origemProp}
                AND COALESCE(p.proposal_date, timezone($4, p.created_at AT TIME ZONE 'UTC')::date)
                    BETWEEN $2::date AND $3::date
            )::int AS proposals,
@@ -167,6 +237,7 @@ export class BiRepository extends BaseRepository {
               SELECT COALESCE(s.deal_id, -s.id) AS k
                 FROM sales s
                WHERE s.account_id = $1${uid ? ` AND s.seller_user_id = ${uid}` : ''}
+                 ${origemSale}
                  AND COALESCE(s.status, '') NOT IN ('rejected', 'cancelled')
                  AND COALESCE(s.sale_date, timezone($4, s.created_at AT TIME ZONE 'UTC')::date)
                      BETWEEN $2::date AND $3::date
@@ -174,6 +245,7 @@ export class BiRepository extends BaseRepository {
               SELECT d.id AS k
                 FROM deals d
                WHERE d.account_id = $1${uid ? ` AND d.user_id = ${uid}` : ''}
+                 ${origemDeal}
                  AND d.status = 'sold'
                  AND timezone($4, COALESCE(d.status_changed_at, d.updated_at) AT TIME ZONE 'UTC')::date
                      BETWEEN $2::date AND $3::date
@@ -196,6 +268,7 @@ export class BiRepository extends BaseRepository {
         values.push(params.userId)
         userClause = ` AND d.user_id = $${values.length}`
       }
+      userClause += clausulaOrigem(params.origin, 'd.client_origin', values)
       const result = await client.query(
         `SELECT COALESCE(NULLIF(d.client_origin, ''), 'unknown') AS origin,
                 COUNT(*)::int                                    AS leads,
@@ -223,6 +296,7 @@ export class BiRepository extends BaseRepository {
         values.push(params.userId)
         userClause = ` AND user_id = $${values.length}`
       }
+      userClause += clausulaOrigem(params.origin, 'client_origin', values)
       const result = await client.query(
         `SELECT COUNT(*)::int AS n FROM deals
           WHERE account_id = $1 AND origin_date BETWEEN $2::date AND $3::date${userClause}`,
@@ -249,6 +323,10 @@ export class BiRepository extends BaseRepository {
         values.push(params.userId)
         userClause = ` AND d.user_id = $${values.length}`
       }
+      // Este bloco já é, por definição, só de leads de marketing. Filtrar por
+      // outra origem o esvazia — e é a resposta certa: não existe lead de
+      // marketing entre os indicados, por exemplo.
+      userClause += clausulaOrigem(params.origin, 'd.client_origin', values)
       const result = await client.query(
         `WITH today AS (
            SELECT timezone($4, now())::date AS today_date
@@ -329,6 +407,8 @@ export class BiRepository extends BaseRepository {
       await client.query("SET TIMEZONE = 'UTC'")
       const values: any[] = [accountId, params.from, params.to, params.timezone]
       const uid = params.userId ? `$${values.push(params.userId)}` : null
+      // A conversa chega à origem pelo cliente vinculado a ela.
+      const origemConversa = origemViaCliente(params.origin, 'c.client_id', values)
 
       const result = await client.query(
         `SELECT
@@ -340,7 +420,7 @@ export class BiRepository extends BaseRepository {
            COALESCE(ROUND(SUM(m.call_duration_sec) / 60.0), 0)::int           AS answered_minutes
           FROM messages m
           JOIN conversations c ON c.id = m.conversation_id
-         WHERE m.account_id = $1${uid ? ` AND c.owner_user_id = ${uid}` : ''}
+         WHERE m.account_id = $1${uid ? ` AND c.owner_user_id = ${uid}` : ''}${origemConversa}
            AND m.media_type IN ('call_missed', 'call_short', 'call_answered')
            AND timezone($4, m.sent_at AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date`,
         values
@@ -364,6 +444,11 @@ export class BiRepository extends BaseRepository {
     try {
       await client.query("SET TIMEZONE = 'UTC'")
       const values: any[] = [accountId, params.from, params.to, params.timezone]
+      // A conversa chega à origem pelo cliente vinculado a ela. Note que o
+      // bloco não tem filtro de corretor de propósito (é a visão do setor),
+      // mas a origem faz sentido aqui: é característica do cliente.
+      const origemConversa = origemViaCliente(params.origin, 'c.client_id', values)
+      const origemAgendamento = origemViaDeal(params.origin, 'a.deal_id', values)
       const result = await client.query(
         `WITH cfg AS (
            SELECT enabled, agent_user_id, agent_name
@@ -379,7 +464,7 @@ export class BiRepository extends BaseRepository {
                      OR c.owner_user_id = (SELECT agent_user_id FROM cfg)) AS by_ai,
                   (c.owner_user_id IN (SELECT id FROM sdr)) AS by_sdr
              FROM conversations c
-            WHERE c.account_id = $1
+            WHERE c.account_id = $1${origemConversa}
               AND timezone($4, c.created_at AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
          ),
          first_reply AS (
@@ -400,7 +485,7 @@ export class BiRepository extends BaseRepository {
          sched AS (
            SELECT a.user_id
              FROM appointments a
-            WHERE a.account_id = $1 AND a.type = 'schedule'
+            WHERE a.account_id = $1${origemAgendamento} AND a.type = 'schedule'
               AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
          )
          SELECT
@@ -416,7 +501,7 @@ export class BiRepository extends BaseRepository {
            (SELECT COUNT(*) FROM sdr)::int                                               AS sdr_users,
            (SELECT COUNT(*) FROM convs WHERE by_sdr)::int                                AS sdr_conversations,
            (SELECT COUNT(*) FROM appointments a
-             WHERE a.account_id = $1 AND a.answered AND a.user_id IN (SELECT id FROM sdr)
+             WHERE a.account_id = $1${origemAgendamento} AND a.answered AND a.user_id IN (SELECT id FROM sdr)
                AND timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
            )::int                                                                        AS sdr_appointments,
            (SELECT ROUND(AVG(seconds)) FROM first_reply WHERE by_sdr AND seconds IS NOT NULL)::int
@@ -438,7 +523,7 @@ export class BiRepository extends BaseRepository {
   /** Agenda dos próximos dias: agendamentos com clientes + eventos do calendário. */
   async getAgenda(
     accountId: number,
-    params: { start: string; end: string; timezone: string; userId?: number }
+    params: { start: string; end: string; timezone: string; userId?: number; origin?: string }
   ): Promise<BiAgendaItemRow[]> {
     const client = await this.getClient()
     try {
@@ -451,6 +536,11 @@ export class BiRepository extends BaseRepository {
         apptUser = ` AND a.user_id = $${values.length}`
         eventUser = ` AND e.user_id = $${values.length}`
       }
+      // Agendamentos são de cliente e seguem o filtro de origem. Os eventos de
+      // calendário (convenções, premiações, aniversários da equipe) não têm
+      // cliente nem origem — somem da agenda se filtrarmos, e some justamente
+      // o compromisso da casa, que vale para qualquer recorte.
+      apptUser += origemViaDeal(params.origin, 'a.deal_id', values)
       const result = await client.query(
         `SELECT * FROM (
            SELECT 'schedule'::text                                             AS kind,
@@ -504,6 +594,7 @@ export class BiRepository extends BaseRepository {
         values.push(params.userId)
         userClause = ` AND p.user_id = $${values.length}`
       }
+      userClause += origemViaDeal(params.origin, 'p.deal_id', values)
       const result = await client.query(
         `SELECT p.id, p.deal_id, p.status,
                 p.proposal_value::float8                     AS value,
@@ -537,6 +628,7 @@ export class BiRepository extends BaseRepository {
         values.push(params.userId)
         userClause = ` AND a.user_id = $${values.length}`
       }
+      userClause += origemViaDeal(params.origin, 'a.deal_id', values)
       const result = await client.query(
         `SELECT a.id, a.deal_id,
                 COALESCE(NULLIF(a.client, ''), d.client)         AS client,
@@ -587,7 +679,8 @@ export class BiRepository extends BaseRepository {
         values.push(`%${escaped}%`)
         filters.push(`(d.client ILIKE $${values.length} OR u.name ILIKE $${values.length})`)
       }
-      const extra = filters.length ? ` AND ${filters.join(' AND ')}` : ''
+      let extra = filters.length ? ` AND ${filters.join(' AND ')}` : ''
+      extra += clausulaOrigem(params.origin, 'd.client_origin', values)
       values.push(params.onlyWithoutAction)
       const onlyIdx = values.length
       values.push(params.limit)

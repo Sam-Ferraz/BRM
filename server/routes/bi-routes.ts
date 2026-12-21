@@ -19,7 +19,21 @@ function isValidTimezone(value: unknown): value is string {
   }
 }
 
-type Period = { from: string; to: string; timezone: string; userId?: number }
+type Period = { from: string; to: string; timezone: string; userId?: number; origin?: string }
+
+/**
+ * Origens aceitas no filtro. Lista fechada de propósito: a origem vira
+ * cláusula SQL, e aceitar texto livre do cliente nesse lugar é abrir porta
+ * que não precisa existir. 'unknown' cobre quem foi cadastrado sem origem.
+ */
+const ORIGENS_VALIDAS = new Set([
+  'online_lead',
+  'own_portfolio',
+  'duty_shift',
+  'referral',
+  'street_client',
+  'unknown',
+])
 
 /** Lê e valida o período comum às rotas do BI. Responde 400 e devolve null se inválido. */
 function readPeriod(req: AuthenticatedRequest, res: Response): Period | null {
@@ -36,7 +50,11 @@ function readPeriod(req: AuthenticatedRequest, res: Response): Period | null {
   }
   const timezone = isValidTimezone(req.query.timezone) ? req.query.timezone : DEFAULT_TIMEZONE
   const userId = resolveUserScope(req.query.userId, req.user!)
-  return { from, to, timezone, userId }
+  const origin =
+    typeof req.query.origin === 'string' && ORIGENS_VALIDAS.has(req.query.origin)
+      ? req.query.origin
+      : undefined
+  return { from, to, timezone, userId, origin }
 }
 
 export function createBiRoutes(biService: BiService): Router {
