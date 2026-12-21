@@ -407,6 +407,9 @@ class BaileysSession {
    */
   private callsInFlight = new Map<string, CallInFlight>()
 
+  /** Teto de linhas de instrumentação de sincronização, pra não inundar o log. */
+  private contadorSyncLog = 0
+
   /**
    * Quanto esperamos, depois do fim da ligação, antes de gravá-la.
    *
@@ -483,7 +486,25 @@ class BaileysSession {
    */
   private envolverLogger(base: any): any {
     const envolvido: any = {
-      trace: (...args: any[]) => base.trace?.(...args),
+      trace: (obj: any, msg?: string) => {
+        // 'processing sync action' é emitido pelo Baileys para TODA ação de
+        // sincronização, tratada ou não. É o único lugar onde dá pra ver o
+        // que o WhatsApp realmente manda — e foi assim que descobrimos que
+        // ligação feita não vinha por aqui. Logamos só o NOME do campo, nunca
+        // o conteúdo: não é lugar de despejar dado de cliente no log.
+        try {
+          if (msg === 'processing sync action') {
+            const valor = obj?.syncAction?.syncAction?.value
+            const tipos = valor ? Object.keys(valor).join(',') : 'vazio'
+            const indice = obj?.syncAction?.index?.[0] ?? '?'
+            this.contadorSyncLog++
+            if (this.contadorSyncLog <= 300) {
+              console.log(`[Baileys][syncaction] user=${this.ownerUserId} index=${indice} campos=${tipos}`)
+            }
+          }
+        } catch { /* instrumentação nunca derruba o socket */ }
+        return base.trace?.(obj, msg)
+      },
       info: (...args: any[]) => base.info?.(...args),
       warn: (...args: any[]) => base.warn?.(...args),
       error: (...args: any[]) => base.error?.(...args),
