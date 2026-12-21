@@ -100,7 +100,13 @@ export class BaileysWhatsAppProvider implements WhatsAppProvider {
     this.incoming = opts.incoming
     this.statusHandler = opts.statusUpdate ?? null
     this.sessionRepository = opts.sessionRepository
-    this.authDir = opts.authDir ?? path.resolve('./auth/whatsapp')
+    // WHATSAPP_AUTH_DIR existe pra tirar as credenciais de dentro da pasta do
+    // deploy. O padrão é relativo ao cwd — em produção isso cai em
+    // /opt/brm/<ambiente>/auth/whatsapp, que o deploy reescreve: já derrubou a
+    // sessão em produção, com o processo morrendo ao tentar gravar numa pasta
+    // que tinha acabado de sumir. Apontando a variável pra fora da árvore do
+    // deploy, o pareamento sobrevive às atualizações.
+    this.authDir = opts.authDir ?? process.env.WHATSAPP_AUTH_DIR ?? path.resolve('./auth/whatsapp')
     // Registra a instancia globalmente pra o handleMessages da BaileysSession
     // conseguir loggar eventos no debugLog do provider
     ;(BaileysWhatsAppProvider as any).__lastInstance = this
@@ -400,6 +406,34 @@ class BaileysSession {
     this.sessionRepository = sessionRepository
   }
 
+  /**
+   * Grava as credenciais da sessão, tolerando a pasta ter sumido embaixo.
+   *
+   * O `saveCreds` do Baileys era ligado direto no evento 'creds.update'. Se a
+   * gravação falhasse, a promessa rejeitada não tinha quem a tratasse e o
+   * Node **derrubava o processo inteiro** — foi o que aconteceu: o deploy
+   * levou /opt/brm/staging/auth junto, o WhatsApp pareou, tentou salvar,
+   * ENOENT, e o BRM saiu do ar. Um sistema inteiro fora por causa da pasta de
+   * credenciais de uma sessão de WhatsApp.
+   *
+   * Agora a pasta é recriada e a gravação tentada outra vez. Persistindo o
+   * erro, ele é registrado e o serviço continua de pé: sessão de WhatsApp
+   * quebrada é problema de um módulo, não motivo pra derrubar o resto.
+   */
+  private async persistCreds(saveCreds: () => Promise<void>): Promise<void> {
+    try {
+      await saveCreds()
+    } catch (err) {
+      try {
+        await fs.mkdir(this.authDir, { recursive: true })
+        await saveCreds()
+        console.warn(`[Baileys] pasta de credenciais recriada user=${this.ownerUserId} (${this.authDir})`)
+      } catch (erroFinal) {
+        console.error(`[Baileys] falha ao salvar credenciais user=${this.ownerUserId}:`, erroFinal)
+      }
+    }
+  }
+
   async connect(): Promise<void> {
     console.log(`[Baileys] connect() start user=${this.ownerUserId}`)
     await fs.mkdir(this.authDir, { recursive: true })
@@ -461,7 +495,7 @@ class BaileysSession {
     console.log(`[Baileys] socket criado user=${this.ownerUserId}`)
     this.sock = sock
 
-    sock.ev.on('creds.update', saveCreds)
+    sock.ev.on('creds.update', () => { void this.persistCreds(saveCreds) })
     sock.ev.on('connection.update', (update) => this.handleConnectionUpdate(update))
     sock.ev.on('messages.upsert', (m) => this.handleMessages(m))
     // messages.update = eventos de mudanca de status (delivered=2 ticks,
