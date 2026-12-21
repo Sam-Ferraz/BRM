@@ -41,10 +41,14 @@
   <p>O BRM se integra com serviços de terceiros para operar suas funcionalidades:</p>
   <ul>
     <li><strong>Meta (Facebook/Instagram) Lead Ads</strong>: recebe leads gerados pelas campanhas dos clientes por meio da API oficial da Meta, com validação HMAC SHA-256 e escopos limitados a <code>leads_retrieval</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code> e <code>pages_manage_metadata</code>.</li>
-    <li><strong>Google Calendar</strong>: leitura unidirecional (read-only) de eventos autorizados pelo próprio usuário via OAuth 2.0, escopo <code>calendar.readonly</code>.</li>
+    <li><strong>Google Calendar</strong>: leitura unidirecional (read-only) de eventos autorizados pelo próprio usuário via OAuth 2.0, escopo <code>calendar.readonly</code>. O BRM não cria, altera nem exclui eventos no Google Calendar, e o usuário pode revogar a conexão a qualquer momento, pelo próprio BRM ou em <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</li>
     <li><strong>WhatsApp Business (Meta Cloud API)</strong>: envio e recebimento de mensagens de atendimento, quando o usuário conecta a própria conta.</li>
     <li><strong>Amazon Web Services (S3)</strong>: armazenamento de fotos de imóveis cadastrados pelos usuários.</li>
+    <li><strong>Anthropic (Claude)</strong>: quando o recurso de resumo automático de conversas está ativo, o texto das mensagens trocadas no atendimento é enviado à API da Anthropic para gerar o resumo exibido ao corretor.</li>
+    <li><strong>OpenAI (Whisper)</strong>: quando o atendimento recebe mensagens de áudio, o arquivo de áudio é enviado à API da OpenAI para transcrição em texto, de modo que o corretor possa ler a mensagem.</li>
   </ul>
+  <p>Nos dois casos acima o envio ocorre apenas para executar a função pedida (resumir ou transcrever) e o resultado volta para dentro do BRM. Conforme as políticas de uso das APIs desses fornecedores, os dados enviados por API não são utilizados para treinar seus modelos. O contratante que não deseje o uso desses recursos na sua conta pode solicitar a desativação pelos canais de suporte.</p>
+  <p><strong>Uso de dados recebidos das APIs do Google.</strong> O uso e a transferência, pelo BRM, de informações recebidas das APIs do Google obedecem à <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de Uso Limitado. Em termos práticos: os eventos lidos do Google Calendar são usados exclusivamente para montar a agenda dentro do BRM, para o próprio usuário que autorizou a conexão. Não são vendidos, não são usados para publicidade, não alimentam treinamento de modelos de inteligência artificial e não são compartilhados com terceiros, salvo quando exigido por lei. Ao revogar a conexão, os tokens de acesso são apagados do BRM.</p>
 
   <h2>4. Armazenamento e segurança</h2>
   <p>Os dados são armazenados em servidores dedicados na Alemanha (Hetzner), com PostgreSQL 16, backup diário e criptografia em trânsito (TLS 1.3). Senhas são armazenadas somente como hash <code>bcrypt</code>. Tokens de acesso a serviços terceiros (Google, Meta, WhatsApp) são armazenados criptografados e vinculados exclusivamente ao usuário que autorizou a conexão.</p>
@@ -53,7 +57,7 @@
   <p>Os dados dos leads são mantidos enquanto o cliente contratante da plataforma tiver conta ativa. Após encerramento do contrato, os dados podem ser exportados pelo cliente e são excluídos definitivamente em até 90 dias.</p>
   <p>Qualquer titular de dados (usuário do BRM ou lead cadastrado) pode solicitar a exclusão dos seus dados pessoais enviando e-mail para o contato abaixo. A exclusão será processada em até 15 dias úteis, conforme LGPD (Lei 13.709/2018).</p>
 
-  <h2>6. Direitos dos titulares</h2>
+  <h2 id="lgpd">6. Direitos dos titulares</h2>
   <p>Nos termos da LGPD, você tem direito a:</p>
   <ul>
     <li>Confirmar a existência de tratamento dos seus dados</li>
@@ -67,15 +71,18 @@
   <h2>7. Cookies e sessão</h2>
   <p>O BRM utiliza apenas <code>localStorage</code> para armazenar o token JWT de autenticação do usuário logado. Não utilizamos cookies de rastreamento nem ferramentas de analytics de terceiros.</p>
 
-  <h2>8. Alterações nesta política</h2>
+  <h2>8. Termos de serviço</h2>
+  <p>As condições de uso da plataforma estão nos <a href="/terms.html">Termos de Serviço</a>, que complementam esta política.</p>
+
+  <h2>9. Alterações nesta política</h2>
   <p>Podemos atualizar esta Política de Privacidade a qualquer momento. Mudanças materiais serão comunicadas pelos canais de suporte da plataforma.</p>
 
-  <h2>9. Contato</h2>
+  <h2>10. Contato</h2>
   <p>Para dúvidas, solicitações ou exercer qualquer dos direitos previstos nesta política, entre em contato:</p>
   <p>
     E-mail: <a href="mailto:sferraz.professional@gmail.com">sferraz.professional@gmail.com</a><br>
     Responsável: Samuel Ferraz — BRM<br>
-    Domínios oficiais: <a href="https://brm.tec.br">brm.tec.br</a> (produção), <a href="https://test.brm.tec.br">test.brm.tec.br</a> (staging)
+    Domínios oficiais: <a href="https://app.brm.tec.br">app.brm.tec.br</a> (plataforma), <a href="https://brm.tec.br">brm.tec.br</a> (site institucional), <a href="https://test.brm.tec.br">test.brm.tec.br</a> (homologação)
   </p>
 </body>
 </html>

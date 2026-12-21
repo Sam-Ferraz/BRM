@@ -6,10 +6,29 @@
   <title>BRM — O CRM que gere seu negócio, não só seus contatos</title>
   <meta name="description" content="CRM imobiliário focado em gestão de negócio. Funil visual, WhatsApp integrado, IA para resumos automáticos e BI em tempo real. 7 dias grátis." />
   <link rel="icon" href="/brm-logo-symbol.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
+    /* Inter hospedada no proprio servidor (deploy/subdomain/landing/fonts/).
+       Nao usamos o CDN do Google: carregar fonte de la faz o navegador do
+       visitante entregar o IP dele ao Google antes de qualquer consentimento,
+       e a politica de privacidade do BRM afirma que nao ha terceiros na
+       landing. Fonte variavel: um arquivo cobre os pesos 400..900. */
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 400 900;
+      font-display: swap;
+      src: url('/fonts/inter-latin.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 400 900;
+      font-display: swap;
+      src: url('/fonts/inter-latin-ext.woff2') format('woff2');
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
       --brand: #0c343d;        /* verde escuro principal */
@@ -861,9 +880,9 @@
         </div>
         <div class="footer-col">
           <h5>Legal</h5>
-          <a href="#">Termos de uso</a>
-          <a href="#">Política de privacidade</a>
-          <a href="#">LGPD</a>
+          <a href="/terms.html">Termos de uso</a>
+          <a href="/privacy.html">Política de privacidade</a>
+          <a href="/privacy.html#lgpd">LGPD</a>
         </div>
       </div>
       <div class="footer-bottom">

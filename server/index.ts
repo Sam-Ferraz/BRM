@@ -124,7 +124,13 @@ app.set('trust proxy', 1)
 // CSP fica DESLIGADA porque o Vite/React em prod inclui scripts inline e
 // ativar sem tuning quebra a app. Reavaliar após auditoria de assets.
 // crossOriginEmbedderPolicy também off porque bloqueia recursos externos
-// (S3, google-analytics, etc) usados no front.
+// usados no front (imagens de imóveis no S3).
+//
+// Nao ha analytics nem pixel de rastreamento em lugar nenhum da plataforma —
+// a politica de privacidade publicada afirma isso, entao a afirmacao precisa
+// continuar verdadeira. Antes de adicionar qualquer script de terceiro,
+// atualize public/privacy.html e avalie se passa a ser necessario pedir
+// consentimento de cookies.
 app.use(helmet({
   contentSecurityPolicy: false,
   crossOriginEmbedderPolicy: false,
