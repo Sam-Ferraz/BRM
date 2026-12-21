@@ -411,6 +411,9 @@ class BaileysSession {
   /** Teto de linhas de instrumentação de sincronização, pra não inundar o log. */
   private contadorSyncLog = 0
 
+  /** Já confirmamos no log que a busca funciona? Evita repetir toda volta. */
+  private buscaJaConfirmada = false
+
   /** Timer da busca periódica de atualizações. Ver iniciarBuscaDeAtualizacoes(). */
   private timerBuscaAtualizacoes?: ReturnType<typeof setInterval>
 
@@ -503,10 +506,17 @@ class BaileysSession {
       // isso, "não aconteceu nada" e "nem tentou" ficam indistinguíveis, que
       // foi o que me travou por horas aqui.
       const wsAberto = !!sock?.ws?.isOpen
+      // Só a primeira volta é registrada em caso de sucesso: a busca roda a
+      // cada minuto e logar sempre encheria o log do servidor pra sempre.
+      // Erro continua saindo todas as vezes — esse interessa.
+      const primeiraVolta = !this.buscaJaConfirmada
+      this.buscaJaConfirmada = true
       // Uma coleção por vez: se uma falhar, as outras seguem.
       for (const colecao of ALL_WA_PATCH_NAMES) {
         Promise.resolve(sock.resyncAppState([colecao], false))
-          .then(() => console.log(`[Baileys][busca] colecao=${colecao} wsAberto=${wsAberto} ok`))
+          .then(() => {
+            if (primeiraVolta) console.log(`[Baileys][busca] colecao=${colecao} wsAberto=${wsAberto} ok`)
+          })
           .catch((err: unknown) =>
             console.warn(`[Baileys][busca] colecao=${colecao} wsAberto=${wsAberto} erro=${(err as Error)?.message ?? err}`)
           )
