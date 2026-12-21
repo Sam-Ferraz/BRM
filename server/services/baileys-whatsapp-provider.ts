@@ -589,6 +589,43 @@ class BaileysSession {
     return envolvido
   }
 
+  /** O JID é de uma das nossas próprias identidades (número ou LID)? */
+  private ehMeuJid(jid?: string | null): boolean {
+    if (!jid) return false
+    const base = (j: unknown) => String(j ?? '').split('@')[0].split(':')[0]
+    const meus = [this.sock?.user?.id, (this.sock?.user as any)?.lid].map(base).filter(Boolean)
+    return meus.includes(base(jid))
+  }
+
+  /**
+   * Descobre com quem foi a ligação, a partir do registro do WhatsApp.
+   *
+   * Em ligação de saída, tanto `callCreatorJid` quanto a chave da conversa
+   * apontam para nós mesmos. O outro lado está em `participants` — e pode vir
+   * como LID, o identificador opaco que não é telefone. A biblioteca mantém a
+   * tradução de LID para número; usamos ela antes de desistir.
+   */
+  private async resolverDestinatario(record: any, jidConversa?: string): Promise<string | undefined> {
+    const candidatos: Array<string | undefined> = [
+      ...((record.participants ?? []) as any[]).map((p) => p?.userJid as string | undefined),
+      jidConversa,
+      record.callCreatorJid as string | undefined,
+    ]
+    const doOutroLado = candidatos.filter((j): j is string => !!j && !this.ehMeuJid(j))
+    const comTelefone = doOutroLado.find((j) => !j.endsWith('@lid'))
+    if (comTelefone) return comTelefone
+
+    for (const lid of doOutroLado) {
+      try {
+        const pn = await (this.sock as any)?.signalRepository?.lidMapping?.getPNForLID?.(lid)
+        if (pn) return pn
+      } catch {
+        /* tradução indisponível: seguimos pro próximo candidato */
+      }
+    }
+    return doOutroLado[0]
+  }
+
   /**
    * Grava uma ligação a partir do registro que o WhatsApp sincroniza.
    *
@@ -632,12 +669,19 @@ class BaileysSession {
       label = 'Atendida'
     }
 
-    const telefone = extractPhoneFromJid(jidConversa || record.callCreatorJid)
+    // Numa ligação FEITA, o criador da chamada e a chave da conversa são NÓS
+    // MESMOS — usá-los arquivaria a ligação numa conversa com o nosso próprio
+    // número. Quem interessa é o outro lado, e ele está em `participants`.
+    const jidAlvo = await this.resolverDestinatario(record, jidConversa)
+    const telefone = extractPhoneFromJid(jidAlvo)
     const kind = record.isVideo ? 'Videochamada' : 'Ligacao de voz'
     if (parent) parent.logEvent(this.ownerUserId, 'call_log_saida',
-      `phone=${telefone} resultado=${resultado.rotulo} duracao=${duracaoSec}s callId=${record.callId}`)
+      `phone=${telefone} jid=${jidAlvo ?? 'nao resolvido'} resultado=${resultado.rotulo} duracao=${duracaoSec}s callId=${record.callId}`)
 
-    if (!telefone) return
+    // Sem o telefone de verdade não gravamos: a ligação abriria uma conversa
+    // órfã, com um número que não existe. Já aconteceu com as recebidas e
+    // custou caro pra descobrir.
+    if (!telefone || !jidAlvo || jidAlvo.endsWith('@lid')) return
     try {
       await this.incoming({
         ownerUserId: this.ownerUserId,
