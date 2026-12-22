@@ -496,6 +496,8 @@ export interface ConversationWithDetails extends Conversation {
   last_message_direction?: 'inbound' | 'outbound' | null
   // So no detalhe da conversa: contato tem ao menos 1 negocio na conta
   has_deal?: boolean
+  /** Contato tem negocio criado, em funil ou nao (regra de visibilidade do gestor). */
+  deal_exists?: boolean
 }
 
 export type MessageDirection = 'inbound' | 'outbound'

@@ -12,13 +12,14 @@ import {
 } from '../types/index.js'
 import { WhatsAppProvider } from './whatsapp-provider.js'
 import { ChatEventBus } from './chat-event-bus.js'
+import { canAccessConversation, seesOnlyDealConversations } from '../utils/conversation-visibility.js'
 
 /**
  * ChatService — orquestra conversas e mensagens.
  *
  * Regras importantes:
- *  • Admin (role === 'admin') vê TODAS as conversas da account. Corretor vê
- *    só as suas (owner_user_id == userId).
+ *  • Corretor vê todas as suas conversas, com ou sem negócio. Gestor vê só as
+ *    de contatos com negócio criado (utils/conversation-visibility).
  *  • Enviar mensagem (outbound) cria registro local e chama o provider de
  *    WhatsApp para envio real. Com StubProvider, nenhuma rede acontece.
  *  • Receber mensagem (inbound) cria/encontra a conversa e cria o registro.
@@ -81,8 +82,10 @@ export class ChatService {
   }
 
   async listConversations(accountId: number, viewer: { userId: number; role: string }): Promise<ApiResponse<ConversationWithDetails[]>> {
-    const ownerFilter = viewer.role === 'admin' ? undefined : viewer.userId
-    const conversations = await this.conversationRepository.findAll(accountId, ownerFilter)
+    const conversations = await this.conversationRepository.findAll(accountId, {
+      ownerUserId: viewer.role === 'admin' ? undefined : viewer.userId,
+      onlyWithDeal: seesOnlyDealConversations(viewer.role),
+    })
     return { data: conversations, total: conversations.length }
   }
 
@@ -93,7 +96,7 @@ export class ChatService {
   ): Promise<{ conversation: ConversationWithDetails; messages: Message[] }> {
     const existing = await this.conversationRepository.findById(accountId, id)
     if (!existing) throw new Error('Conversation not found')
-    this.assertCanView(existing.owner_user_id, viewer)
+    this.assertCanView(existing, viewer)
     await this.conversationRepository.markAsRead(accountId, id)
     // Emite 'read' com patch (unread zerado) pra outros clientes SSE
     // atualizarem o badge sem precisar refetch da lista de conversas
@@ -134,7 +137,7 @@ export class ChatService {
     if (!msg) throw new Error('Message not found')
     const conv = await this.conversationRepository.findById(accountId, msg.conversation_id)
     if (!conv) throw new Error('Conversation not found')
-    this.assertCanView(conv.owner_user_id, viewer)
+    this.assertCanView(conv, viewer)
     const deleted = await this.messageRepository.deleteById(accountId, messageId)
     return { deleted, conversation_id: msg.conversation_id }
   }
@@ -155,7 +158,7 @@ export class ChatService {
     if (msg.direction !== 'outbound') throw new Error('cannot resend inbound message')
     const conv = await this.conversationRepository.findById(accountId, msg.conversation_id)
     if (!conv) throw new Error('Conversation not found')
-    this.assertCanView(conv.owner_user_id, viewer)
+    this.assertCanView(conv, viewer)
     return this.sendMessageInternal(
       accountId,
       conv.id,
@@ -187,7 +190,7 @@ export class ChatService {
   ): Promise<Message> {
     const conv = await this.conversationRepository.findById(accountId, conversationId)
     if (!conv) throw new Error('Conversation not found')
-    this.assertCanView(conv.owner_user_id, viewer)
+    this.assertCanView(conv, viewer)
 
     // Normaliza duracao em segundos
     let durationSec = typeof input.duration_sec === 'number' ? input.duration_sec : null
@@ -247,7 +250,7 @@ export class ChatService {
   ): Promise<{ deleted: boolean }> {
     const existing = await this.conversationRepository.findById(accountId, id)
     if (!existing) throw new Error('Conversation not found')
-    this.assertCanView(existing.owner_user_id, viewer)
+    this.assertCanView(existing, viewer)
     const deleted = await this.conversationRepository.deleteById(accountId, id)
     return { deleted }
   }
@@ -312,7 +315,7 @@ export class ChatService {
     if (!content || !content.trim()) throw new Error('message is required')
     const conversation = await this.conversationRepository.findById(accountId, conversationId)
     if (!conversation) throw new Error('Conversation not found')
-    this.assertCanView(conversation.owner_user_id, viewer)
+    this.assertCanView(conversation, viewer)
     return this.sendMessageInternal(
       accountId,
       conversation.id,
@@ -337,7 +340,7 @@ export class ChatService {
   ): Promise<Message> {
     const conversation = await this.conversationRepository.findById(accountId, conversationId)
     if (!conversation) throw new Error('Conversation not found')
-    this.assertCanView(conversation.owner_user_id, viewer)
+    this.assertCanView(conversation, viewer)
 
     // Detecta tipo pela mimetype pra escolher payload do Baileys
     const mime = (file.mimetype || '').toLowerCase()
@@ -670,10 +673,18 @@ export class ChatService {
     }
   }
 
-  private assertCanView(ownerUserId: number, viewer: { userId: number; role: string }): void {
-    if (viewer.role === 'admin') return
-    if (ownerUserId === viewer.userId) return
-    throw new Error('forbidden')
+  private assertCanView(conversation: ConversationWithDetails, viewer: { userId: number; role: string }): void {
+    if (!canAccessConversation(viewer, conversation)) throw new Error('forbidden')
+  }
+
+  /** Mesma regra de acesso, pro push em tempo real (SSE) nao vazar conversa. */
+  async canViewConversation(
+    accountId: number,
+    conversationId: number,
+    viewer: { userId: number; role: string },
+  ): Promise<boolean> {
+    const conversation = await this.conversationRepository.findById(accountId, conversationId)
+    return !!conversation && canAccessConversation(viewer, conversation)
   }
 
   private async assertOwnerHasSession(accountId: number, userId: number): Promise<void> {

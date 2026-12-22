@@ -1,100 +1,74 @@
 import { BaseRepository } from './base-repository.js'
 import { Conversation, ConversationWithDetails } from '../types/index.js'
 
+/**
+ * SQL: telefone em forma comparavel (so digitos; celular BR sem o 9 extra, pra
+ * 13 e 12 digitos darem a mesma chave). NULL quando vazio. Comparar chaves
+ * prontas deixa o banco casar por hash — par a par levava segundos.
+ */
+const phoneKey = (column: string): string => {
+  const digits = `REGEXP_REPLACE(${column}, '[^0-9]', '', 'g')`
+  return `NULLIF(REGEXP_REPLACE(${digits}, '^(55[0-9]{2})9([0-9]{8})$', '\\1\\2'), '')`
+}
+
+/**
+ * Cliente cadastrado da conversa "c": vinculo explicito ("cl_link") ou mesmo
+ * telefone ("cl_phone"). LEFT: contato sem cadastro tambem aparece.
+ * As queries que usam este trecho recebem a account em $1.
+ */
+const CLIENT_JOIN = `
+  LEFT JOIN clients cl_link ON cl_link.id = c.client_id AND cl_link.account_id = $1
+  LEFT JOIN (
+    SELECT DISTINCT ON (${phoneKey('phone')}) ${phoneKey('phone')} AS phone_key, name
+    FROM clients
+    WHERE account_id = $1
+    ORDER BY ${phoneKey('phone')}, id
+  ) cl_phone ON cl_phone.phone_key = ${phoneKey('c.contact_phone')}`
+
+const CLIENT_NAME = 'COALESCE(cl_link.name, cl_phone.name)'
+
+/** O contato da conversa "c" tem negocio criado? (por telefone ou nome do cliente) */
+const HAS_DEAL = `COALESCE(
+  ${phoneKey('c.contact_phone')} IN (
+    SELECT ${phoneKey('client_phone')} FROM deals
+    WHERE account_id = $1 AND ${phoneKey('client_phone')} IS NOT NULL
+  ), FALSE)
+  OR COALESCE(LOWER(TRIM(${CLIENT_NAME})) IN (
+    SELECT LOWER(TRIM(client)) FROM deals WHERE account_id = $1 AND client IS NOT NULL
+  ), FALSE)`
+
+export interface ConversationScope {
+  /** So as conversas deste usuario. Ausente = todas da account. */
+  ownerUserId?: number
+  /** So conversas cujo contato ja tem negocio criado (visao do gestor). */
+  onlyWithDeal?: boolean
+}
+
 export class ConversationRepository extends BaseRepository {
   /**
-   * Lista conversas com enriquecimento de cliente, dono e última mensagem.
-   * Filtra sempre pela account do request (tenant). Se ownerUserId for
-   * fornecido, filtra também apenas as conversas daquele usuário (visão do
-   * corretor). Sem ownerUserId, retorna tudo da account (visão do admin).
+   * Lista conversas com cliente, dono e ultima mensagem, sempre da account do
+   * request. O recorte (dono / so com negocio) e decidido pelo ChatService.
    */
-  async findAll(accountId: number, ownerUserId?: number): Promise<ConversationWithDetails[]> {
+  async findAll(accountId: number, scope: ConversationScope = {}): Promise<ConversationWithDetails[]> {
     const client = await this.getClient()
     try {
       const params: any[] = [accountId]
-      let where = `WHERE c.account_id = $1
-        -- NOVO FILTRO: conversa so aparece se o contato tem um Deal
-        -- (negocio) criado — pedido explicito do produto. Match: ou por
-        -- telefone (deals.client_phone normalizado com variantes BR 12/13),
-        -- ou por nome via cliente linkado (LOWER+TRIM pra case-insensitive).
-        AND EXISTS (
-          SELECT 1 FROM deals d
-          WHERE d.account_id = c.account_id
-            AND (
-              -- (A) match por nome via cliente linkado pelo LATERAL cl
-              LOWER(TRIM(d.client)) = LOWER(TRIM(cl.name))
-              -- (B) OU match por telefone direto deal <-> conversation
-              OR (
-                d.client_phone IS NOT NULL AND d.client_phone <> ''
-                AND c.contact_phone IS NOT NULL AND c.contact_phone <> ''
-                AND (
-                  REGEXP_REPLACE(d.client_phone, '[^0-9]', '', 'g') = REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')
-                  OR (
-                    LENGTH(REGEXP_REPLACE(d.client_phone, '[^0-9]', '', 'g')) = 13
-                    AND LENGTH(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')) = 12
-                    AND SUBSTRING(REGEXP_REPLACE(d.client_phone, '[^0-9]', '', 'g'), 1, 4) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 1, 4)
-                    AND SUBSTRING(REGEXP_REPLACE(d.client_phone, '[^0-9]', '', 'g'), 6) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 5)
-                  )
-                  OR (
-                    LENGTH(REGEXP_REPLACE(d.client_phone, '[^0-9]', '', 'g')) = 12
-                    AND LENGTH(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')) = 13
-                    AND SUBSTRING(REGEXP_REPLACE(d.client_phone, '[^0-9]', '', 'g'), 1, 4) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 1, 4)
-                    AND SUBSTRING(REGEXP_REPLACE(d.client_phone, '[^0-9]', '', 'g'), 5) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 6)
-                  )
-                )
-              )
-            )
-        )`
-      if (ownerUserId !== undefined) {
-        where += ' AND c.owner_user_id = $2'
-        params.push(ownerUserId)
+      let where = 'WHERE c.account_id = $1'
+      if (scope.ownerUserId !== undefined) {
+        params.push(scope.ownerUserId)
+        where += ` AND c.owner_user_id = $${params.length}`
       }
+      if (scope.onlyWithDeal) where += ` AND (${HAS_DEAL})`
 
-      // INNER JOIN LATERAL com clients: so retorna conversas cujo telefone
-      // ou client_id bate com algum Cliente cadastrado da mesma account.
-      // Match faz strip de tudo que nao e digito (evita mismatch por +,
-      // espacos, parenteses). Preferencia por client_id (link explicito).
-      const query = `
-        SELECT
+      const result = await client.query(
+        `SELECT
           c.*,
-          cl.name           AS client_name,
+          ${CLIENT_NAME} AS client_name,
           u.name            AS owner_user_name,
           lm.content        AS last_message_preview,
           lm.direction      AS last_message_direction
         FROM conversations c
-        INNER JOIN LATERAL (
-          SELECT id, name
-          FROM clients cli
-          WHERE cli.account_id = c.account_id
-            AND (
-              cli.id = c.client_id
-              OR (
-                cli.phone IS NOT NULL
-                AND cli.phone <> ''
-                AND c.contact_phone IS NOT NULL
-                AND c.contact_phone <> ''
-                AND (
-                  -- Match direto (mesmos digitos)
-                  REGEXP_REPLACE(cli.phone, '[^0-9]', '', 'g') = REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')
-                  -- OU celular BR com/sem o 9 apos DDD (13 dig vs 12 dig)
-                  OR (
-                    LENGTH(REGEXP_REPLACE(cli.phone, '[^0-9]', '', 'g')) = 13
-                    AND LENGTH(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')) = 12
-                    AND SUBSTRING(REGEXP_REPLACE(cli.phone, '[^0-9]', '', 'g'), 1, 4) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 1, 4)
-                    AND SUBSTRING(REGEXP_REPLACE(cli.phone, '[^0-9]', '', 'g'), 6) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 5)
-                  )
-                  OR (
-                    LENGTH(REGEXP_REPLACE(cli.phone, '[^0-9]', '', 'g')) = 12
-                    AND LENGTH(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')) = 13
-                    AND SUBSTRING(REGEXP_REPLACE(cli.phone, '[^0-9]', '', 'g'), 1, 4) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 1, 4)
-                    AND SUBSTRING(REGEXP_REPLACE(cli.phone, '[^0-9]', '', 'g'), 5) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 6)
-                  )
-                )
-              )
-            )
-          ORDER BY (cli.id = c.client_id) DESC NULLS LAST
-          LIMIT 1
-        ) cl ON TRUE
+        ${CLIENT_JOIN}
         LEFT JOIN users u ON c.owner_user_id = u.id
         LEFT JOIN LATERAL (
           SELECT content, direction
@@ -104,9 +78,9 @@ export class ConversationRepository extends BaseRepository {
           LIMIT 1
         ) lm ON TRUE
         ${where}
-        ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC
-      `
-      const result = await client.query(query, params)
+        ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC`,
+        params,
+      )
       return result.rows
     } finally {
       this.releaseClient(client)
@@ -119,13 +93,15 @@ export class ConversationRepository extends BaseRepository {
       const result = await client.query(
         `SELECT
           c.*,
-          cl.name AS client_name,
-          u.name  AS owner_user_name
+          -- so o cliente vinculado: este nome alimenta a regra do atendimento
+          cl_link.name AS client_name,
+          u.name  AS owner_user_name,
+          (${HAS_DEAL}) AS deal_exists
         FROM conversations c
-        LEFT JOIN clients cl ON c.client_id = cl.id
-        LEFT JOIN users   u  ON c.owner_user_id = u.id
-        WHERE c.id = $1 AND c.account_id = $2`,
-        [id, accountId]
+        ${CLIENT_JOIN}
+        LEFT JOIN users u ON c.owner_user_id = u.id
+        WHERE c.account_id = $1 AND c.id = $2`,
+        [accountId, id]
       )
       return result.rows.length > 0 ? result.rows[0] : null
     } finally {
@@ -243,89 +219,27 @@ export class ConversationRepository extends BaseRepository {
   }
 
   /**
-   * Soma todas as mensagens entrantes ainda não visualizadas pelo corretor
-   * (cliente respondeu, corretor não abriu). É a soma de `unread_count` das
-   * conversas: cada mensagem inbound incrementa esse contador (em
-   * touchLastMessage) e ele é zerado quando o corretor abre a conversa
-   * (em markAsRead). Filtro obrigatório por account; filtro opcional por dono.
+   * Conta CONVERSAS com mensagem nao lida (badge do Chat): 20 mensagens do
+   * mesmo cliente contam como 1. Usa o mesmo recorte do findAll, pra o numero
+   * bater com a lista que a pessoa ve.
    */
-  async countConversationsWithUnread(accountId: number, ownerUserId?: number): Promise<number> {
+  async countConversationsWithUnread(accountId: number, scope: ConversationScope = {}): Promise<number> {
     const client = await this.getClient()
     try {
       const params: any[] = [accountId]
-      // Conta CONVERSAS distintas que tem pelo menos 1 msg nao respondida
-      // (unread_count > 0). O badge do bottom-nav deve refletir "quantas
-      // conversas precisam de atencao", nao soma de mensagens — se um
-      // cliente mandou 20 msgs seguidas, isso ainda e 1 conversa pendente.
-      // Mesmo filtro do findAll: so conta conversas cujo contato bate com
-      // algum cliente cadastrado (por client_id ou telefone normalizado).
-      let query = `
-        SELECT COUNT(*) AS total
-        FROM conversations c
-        WHERE c.account_id = $1
-          AND c.unread_count > 0
-          -- NOVO FILTRO: conta so conversas cujo contato tem Deal criado.
-          -- Match por telefone (variantes BR 12/13) OU por nome via cliente.
-          AND EXISTS (
-            SELECT 1 FROM deals d2
-            WHERE d2.account_id = c.account_id
-              AND (
-                -- (A) match por telefone direto deal <-> conversation
-                (
-                  d2.client_phone IS NOT NULL AND d2.client_phone <> ''
-                  AND c.contact_phone IS NOT NULL AND c.contact_phone <> ''
-                  AND (
-                    REGEXP_REPLACE(d2.client_phone, '[^0-9]', '', 'g') = REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')
-                    OR (
-                      LENGTH(REGEXP_REPLACE(d2.client_phone, '[^0-9]', '', 'g')) = 13
-                      AND LENGTH(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')) = 12
-                      AND SUBSTRING(REGEXP_REPLACE(d2.client_phone, '[^0-9]', '', 'g'), 1, 4) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 1, 4)
-                      AND SUBSTRING(REGEXP_REPLACE(d2.client_phone, '[^0-9]', '', 'g'), 6) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 5)
-                    )
-                    OR (
-                      LENGTH(REGEXP_REPLACE(d2.client_phone, '[^0-9]', '', 'g')) = 12
-                      AND LENGTH(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')) = 13
-                      AND SUBSTRING(REGEXP_REPLACE(d2.client_phone, '[^0-9]', '', 'g'), 1, 4) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 1, 4)
-                      AND SUBSTRING(REGEXP_REPLACE(d2.client_phone, '[^0-9]', '', 'g'), 5) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 6)
-                    )
-                  )
-                )
-                -- (B) OU match por nome via qualquer cliente da account
-                OR LOWER(TRIM(d2.client)) IN (
-                  SELECT LOWER(TRIM(cli2.name))
-                  FROM clients cli2
-                  WHERE cli2.account_id = c.account_id
-                    AND (
-                      cli2.id = c.client_id
-                      OR (
-                        cli2.phone IS NOT NULL AND cli2.phone <> ''
-                        AND c.contact_phone IS NOT NULL AND c.contact_phone <> ''
-                        AND (
-                          REGEXP_REPLACE(cli2.phone, '[^0-9]', '', 'g') = REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')
-                          OR (
-                            LENGTH(REGEXP_REPLACE(cli2.phone, '[^0-9]', '', 'g')) = 13
-                            AND LENGTH(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')) = 12
-                            AND SUBSTRING(REGEXP_REPLACE(cli2.phone, '[^0-9]', '', 'g'), 1, 4) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 1, 4)
-                            AND SUBSTRING(REGEXP_REPLACE(cli2.phone, '[^0-9]', '', 'g'), 6) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 5)
-                          )
-                          OR (
-                            LENGTH(REGEXP_REPLACE(cli2.phone, '[^0-9]', '', 'g')) = 12
-                            AND LENGTH(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g')) = 13
-                            AND SUBSTRING(REGEXP_REPLACE(cli2.phone, '[^0-9]', '', 'g'), 1, 4) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 1, 4)
-                            AND SUBSTRING(REGEXP_REPLACE(cli2.phone, '[^0-9]', '', 'g'), 5) = SUBSTRING(REGEXP_REPLACE(c.contact_phone, '[^0-9]', '', 'g'), 6)
-                          )
-                        )
-                      )
-                    )
-                )
-              )
-          )
-      `
-      if (ownerUserId !== undefined) {
-        query += ' AND c.owner_user_id = $2'
-        params.push(ownerUserId)
+      let where = 'WHERE c.account_id = $1 AND c.unread_count > 0'
+      if (scope.ownerUserId !== undefined) {
+        params.push(scope.ownerUserId)
+        where += ` AND c.owner_user_id = $${params.length}`
       }
-      const result = await client.query(query, params)
+      if (scope.onlyWithDeal) where += ` AND (${HAS_DEAL})`
+      const result = await client.query(
+        `SELECT COUNT(*) AS total
+        FROM conversations c
+        ${scope.onlyWithDeal ? CLIENT_JOIN : ''}
+        ${where}`,
+        params,
+      )
       return parseInt(result.rows[0].total)
     } finally {
       this.releaseClient(client)

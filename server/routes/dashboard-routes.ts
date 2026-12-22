@@ -12,7 +12,7 @@ export function createDashboardRoutes(
     try {
       const accountId = req.user!.accountId
       const userId = req.user!.userId
-      const stats = await dashboardService.getDashboardStats(accountId, userId)
+      const stats = await dashboardService.getDashboardStats(accountId, userId, req.user!.role)
       res.json(stats)
     } catch (error) {
       console.error('Error fetching dashboard stats:', error)

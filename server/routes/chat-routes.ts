@@ -28,8 +28,8 @@ const mediaUpload = multer({
 /**
  * /api/chat/* — endpoints de conversas e mensagens.
  *
- * Visão admin: vê todas as conversas da account (sem filtro por owner).
- * Visão corretor: apenas as suas. A regra mora no ChatService.
+ * Corretor vê todas as suas conversas; gestor, só as de contatos com negócio
+ * criado (admin: de toda a account). Regra em utils/conversation-visibility.
  * Todas as rotas exigem accountId no token (multi-tenancy).
  */
 export function createChatRoutes(chatService: ChatService, eventBus?: ChatEventBus): Router {
@@ -82,12 +82,22 @@ export function createChatRoutes(chatService: ChatService, eventBus?: ChatEventB
       accountId: decoded.accountId,
       ownerUserId: decoded.role === 'admin' ? null : decoded.userId,
     }
+    const viewer = { userId: decoded.userId, role: decoded.role }
+    const accountId = decoded.accountId
+    // Conversa de outro usuario so chega ao gestor se o contato tem negocio.
+    // Em fila, pra checagem assincrona nao trocar a ordem dos eventos.
+    let queue: Promise<void> = Promise.resolve()
     const unsubscribe = eventBus.subscribe(filter, (ev) => {
-      try {
-        res.write(`event: ${ev.kind}\ndata: ${JSON.stringify(ev)}\n\n`)
-      } catch {
-        // write pode falhar se cliente desconectou; cleanup pelo close
-      }
+      queue = queue.then(async () => {
+        try {
+          const allowed =
+            ev.ownerUserId === viewer.userId ||
+            (await chatService.canViewConversation(accountId, ev.conversationId, viewer))
+          if (allowed) res.write(`event: ${ev.kind}\ndata: ${JSON.stringify(ev)}\n\n`)
+        } catch {
+          // write pode falhar se cliente desconectou; cleanup pelo close
+        }
+      })
     })
 
     // Keep-alive comment a cada 15s pra evitar que proxy derrube idle

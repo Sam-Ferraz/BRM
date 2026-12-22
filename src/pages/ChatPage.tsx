@@ -66,6 +66,8 @@ import { useAuth } from "@/hooks/use-auth"
 import { useToast } from "@/hooks/use-toast"
 import { useBottomNavPreference } from "@/hooks/use-bottom-nav-preference"
 
+const MAX_CONTACT_PHOTOS = 40
+
 /** Link da conversa no WhatsApp. Numero sem DDI (10/11 digitos) assume Brasil. */
 function whatsappChatUrl(phone?: string | null): string | null {
   const digits = (phone || "").replace(/\D/g, "")
@@ -212,6 +214,10 @@ export default function ChatPage() {
   // inicial). Se SSE conecta, polling vira safety-net de 30s.
   const selectedIdRef = useRef<number | null>(null)
   useEffect(() => { selectedIdRef.current = selectedId }, [selectedId])
+  const conversationIdsRef = useRef<Set<number>>(new Set())
+  useEffect(() => {
+    conversationIdsRef.current = new Set(conversations.map((c) => c.id))
+  }, [conversations])
 
   const [sseConnected, setSseConnected] = useState(false)
   useEffect(() => {
@@ -253,6 +259,8 @@ export default function ChatPage() {
             return [...prev, msg]
           })
         }
+        // Contato novo, ainda fora da lista: busca a lista pra ele aparecer ja
+        if (!conversationIdsRef.current.has(convId)) refreshDebounced()
         // Patch na lista de conversas (last_message_at/preview/direction/unread)
         if (patch) {
           setConversations((prev) =>
@@ -380,6 +388,9 @@ export default function ChatPage() {
       })
   }, [user?.role])
 
+  // Telefones cuja foto ja foi pedida (evita repetir a cada polling)
+  const requestedPhotosRef = useRef<Set<string>>(new Set())
+
   // Busca fotos de contato via Baileys quando a lista de conversas muda.
   // Defensivo: se api.whatsapp.getContactPhoto nao existir (bundle antigo
   // cacheado no browser), pula silenciosamente — nao pode crashar o chat.
@@ -393,21 +404,34 @@ export default function ChatPage() {
       const phones = Array.from(
         new Set(
           conversations
+            // So as mais recentes: o corretor ve todas as conversas, e pedir
+            // centenas de fotos de uma vez pode fazer o WhatsApp bloquear.
+            .slice(0, MAX_CONTACT_PHOTOS)
             .map((c) => c.contact_phone)
-            .filter((p) => !!p && contactPhotos[p as string] === undefined) as string[],
+            .filter((p) => !!p && !requestedPhotosRef.current.has(p)) as string[],
         ),
       )
       if (phones.length === 0) return
-      Promise.all(
-        phones.map(async (phone) => {
-          try {
-            const res = await api.whatsapp.getContactPhoto(phone)
-            return [phone, res.data.url] as const
-          } catch {
-            return [phone, null] as const
-          }
-        }),
-      )
+      phones.forEach((p) => requestedPhotosRef.current.add(p))
+      const fetchPhotos = async () => {
+        const results: Array<readonly [string, string | null]> = []
+        for (let i = 0; i < phones.length; i += 5) {
+          results.push(
+            ...(await Promise.all(
+              phones.slice(i, i + 5).map(async (phone) => {
+                try {
+                  const res = await api.whatsapp.getContactPhoto(phone)
+                  return [phone, res.data.url] as const
+                } catch {
+                  return [phone, null] as const
+                }
+              }),
+            )),
+          )
+        }
+        return results
+      }
+      fetchPhotos()
         .then((results) => {
           setContactPhotos((prev) => {
             const next = { ...prev }
@@ -421,7 +445,7 @@ export default function ChatPage() {
     } catch {
       /* silencia — nao pode crashar o chat */
     }
-  }, [conversations, session?.status, contactPhotos])
+  }, [conversations, session?.status])
 
   useEffect(() => {
     if (selectedId !== null) {

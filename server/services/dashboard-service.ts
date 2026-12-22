@@ -1,5 +1,6 @@
 import { DealRepository, ClientRepository, ProductRepository, AppointmentRepository, SalesAgendaRepository, FollowUpRepository, ProposalRepository, ConversationRepository, LeadRepository } from '../repositories/index.js'
 import { DashboardStats } from '../types/index.js'
+import { seesOnlyDealConversations } from '../utils/conversation-visibility.js'
 
 export class DashboardService {
   private dealRepository: DealRepository
@@ -37,7 +38,7 @@ export class DashboardService {
   // Multi-tenancy: recebe accountId + userId. accountId isola por empresa;
   // userId continua sendo usado nos contadores "meus" (deals do corretor,
   // atendimentos do corretor, etc).
-  async getDashboardStats(accountId: number, userId: number): Promise<DashboardStats> {
+  async getDashboardStats(accountId: number, userId: number, role: string): Promise<DashboardStats> {
     const [
       activeDealsCount,
       totalClients,
@@ -58,7 +59,10 @@ export class DashboardService {
       this.salesAgendaRepository.getCount(accountId, userId),
       this.followUpRepository.getCount(accountId, userId),
       this.proposalRepository.getActiveCount(accountId, userId),
-      this.conversationRepository.countConversationsWithUnread(accountId, userId),
+      this.conversationRepository.countConversationsWithUnread(accountId, {
+        ownerUserId: userId,
+        onlyWithDeal: seesOnlyDealConversations(role),
+      }),
       this.appointmentRepository.getCountUnansweredCalls(accountId, userId),
       this.leadRepository.getCountByStatus(accountId),
       this.productRepository.getShowcaseCount(accountId),
