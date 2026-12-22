@@ -115,7 +115,7 @@ export default function ChatPage() {
   const [isConnectOpen, setIsConnectOpen] = useState(false)
   const [isNewConversationOpen, setIsNewConversationOpen] = useState(false)
 
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const messagesListRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   // Cache de fotos de contato por telefone. Buscadas via Baileys quando
   // uma conversa aparece na lista. Undefined = ainda nao tentou, null =
@@ -432,7 +432,10 @@ export default function ChatPage() {
 
   // Auto-scroll ao chegar mensagem nova
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    // Rola SO a lista. scrollIntoView rolava tambem a pagina e tirava o topo
+    // da conversa do lugar.
+    const list = messagesListRef.current
+    list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" })
   }, [messages])
 
   // Fetch dos contatos (clientes CRM) quando abre a aba
@@ -748,7 +751,7 @@ export default function ChatPage() {
   const isAdmin = user?.role === "admin"
 
   return (
-    <div className="md:min-h-screen bg-background">
+    <div className="bg-background">
       {/* No mobile, com conversa aberta, o header da propria conversa (com
           voltar) basta — o da pagina some pra sobrar tela pras mensagens. */}
       <header className={`bg-card shadow-sm border-b ${currentConversation ? "hidden md:block" : ""}`}>
@@ -819,21 +822,28 @@ export default function ChatPage() {
         <Card className="overflow-hidden rounded-none border-0 md:rounded-lg md:border">
           {/*
             Layout:
-            - Desktop (>=md): split lado a lado, 320px | flex-1, altura fixa 600px
+            - Desktop (>=md): split lado a lado, 320px | flex-1, ate 600px de
+              altura, encolhendo em janelas baixas pra pagina nunca rolar
             - Mobile: UMA coluna por vez (WhatsApp-like) — mostra a lista
               quando nao ha conversa aberta, mostra o chat quando ha.
               Altura 100dvh menos o que estiver na tela: header da pagina
               (4rem, so na lista) e barra inferior (100px, se ativada), pra
-              caixa de mensagem ficar encostada na barra.
+              caixa de mensagem ficar encostada na barra. Com conversa aberta
+              o quadro e fixo na tela: so o historico rola; topo e caixa de
+              mensagem ficam parados.
             Classes [&>...] alternam visibilidade dos filhos no mobile via
             atributo data-chat-selected={bool} aplicado na raiz do grid.
           */}
           <div
-            className="grid grid-cols-1 md:grid-cols-[320px_1fr] h-[var(--chat-h)] md:h-[600px]"
+            className={`grid grid-cols-1 md:grid-cols-[320px_1fr] h-[var(--chat-h)] md:h-[var(--chat-h-web)] ${
+              currentConversation ? "max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-30 max-md:bg-card" : ""
+            }`}
             style={{
               "--chat-h": `calc(100dvh - ${currentConversation ? "0rem" : "4rem"} - ${
                 showBottomNav ? "100px - env(safe-area-inset-bottom)" : "0px"
               })`,
+              // 12rem = header + respiros + titulo; 75px = barra inferior
+              "--chat-h-web": `max(320px, min(600px, calc(100dvh - 12rem - ${showBottomNav ? "75px" : "0px"})))`,
             } as CSSProperties}
           >
             {/* === Coluna esquerda: lista de conversas ===
@@ -1036,7 +1046,7 @@ export default function ChatPage() {
                           </p>
                         )
                       })()}
-                      <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <p className="hidden md:flex text-xs text-muted-foreground items-center gap-1">
                         <Phone className="w-3 h-3" />
                         {currentConversation.contact_phone}
                       </p>
@@ -1049,7 +1059,7 @@ export default function ChatPage() {
                   </div>
 
                   {/* Histórico de mensagens */}
-                  <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                  <div ref={messagesListRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-2">
                     {messages.length === 0 ? (
                       <div className="h-full flex items-center justify-center text-sm text-muted-foreground">
                         {t("noMessagesYet")}
@@ -1228,11 +1238,10 @@ export default function ChatPage() {
                         )
                       })
                     )}
-                    <div ref={messagesEndRef} />
                   </div>
 
                   {/* Input para responder */}
-                  <div className="p-3 border-t bg-card flex items-end gap-2">
+                  <div className="shrink-0 p-3 border-t bg-card flex items-end gap-2">
                     {/* Botao anexo (📎) — abre file picker. Aceita imagem,
                         audio, video e documento comum. Ao selecionar, faz
                         upload e envio via api.chat.sendMedia. Requer Baileys
