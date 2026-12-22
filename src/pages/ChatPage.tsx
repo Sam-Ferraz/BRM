@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react"
+import type { CSSProperties } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
@@ -63,6 +64,14 @@ import {
 } from "@/lib/api-client"
 import { useAuth } from "@/hooks/use-auth"
 import { useToast } from "@/hooks/use-toast"
+import { useBottomNavPreference } from "@/hooks/use-bottom-nav-preference"
+
+/** Link da conversa no WhatsApp. Numero sem DDI (10/11 digitos) assume Brasil. */
+function whatsappChatUrl(phone?: string | null): string | null {
+  const digits = (phone || "").replace(/\D/g, "")
+  if (digits.length < 10) return null
+  return `https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}`
+}
 
 /**
  * ChatPage — interface estilo WhatsApp Web:
@@ -76,6 +85,7 @@ export default function ChatPage() {
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const { user } = useAuth()
+  const { enabled: showBottomNav } = useBottomNavPreference()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -172,7 +182,7 @@ export default function ChatPage() {
       try {
         const result = await api.chat.getConversation(id)
         setCurrentConversation((prev) => {
-          if (prev?.id === result.conversation.id && prev.last_message_at === result.conversation.last_message_at && prev.unread_count === result.conversation.unread_count) {
+          if (prev?.id === result.conversation.id && prev.last_message_at === result.conversation.last_message_at && prev.unread_count === result.conversation.unread_count && prev.has_deal === result.conversation.has_deal) {
             return prev
           }
           return result.conversation
@@ -738,8 +748,10 @@ export default function ChatPage() {
   const isAdmin = user?.role === "admin"
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card shadow-sm border-b">
+    <div className="md:min-h-screen bg-background">
+      {/* No mobile, com conversa aberta, o header da propria conversa (com
+          voltar) basta — o da pagina some pra sobrar tela pras mensagens. */}
+      <header className={`bg-card shadow-sm border-b ${currentConversation ? "hidden md:block" : ""}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <Button variant="outline" size="sm" asChild>
@@ -810,12 +822,20 @@ export default function ChatPage() {
             - Desktop (>=md): split lado a lado, 320px | flex-1, altura fixa 600px
             - Mobile: UMA coluna por vez (WhatsApp-like) — mostra a lista
               quando nao ha conversa aberta, mostra o chat quando ha.
-              Altura 100dvh menos o header externo da pagina (~64px) pra
-              aproveitar a tela toda.
+              Altura 100dvh menos o que estiver na tela: header da pagina
+              (4rem, so na lista) e barra inferior (100px, se ativada), pra
+              caixa de mensagem ficar encostada na barra.
             Classes [&>...] alternam visibilidade dos filhos no mobile via
             atributo data-chat-selected={bool} aplicado na raiz do grid.
           */}
-          <div className="grid grid-cols-1 md:grid-cols-[320px_1fr] h-[calc(100dvh-64px)] md:h-[600px]">
+          <div
+            className="grid grid-cols-1 md:grid-cols-[320px_1fr] h-[var(--chat-h)] md:h-[600px]"
+            style={{
+              "--chat-h": `calc(100dvh - ${currentConversation ? "0rem" : "4rem"} - ${
+                showBottomNav ? "100px - env(safe-area-inset-bottom)" : "0px"
+              })`,
+            } as CSSProperties}
+          >
             {/* === Coluna esquerda: lista de conversas ===
                 Em mobile, escondida quando ha conversa aberta. */}
             <div className={`border-r flex-col min-h-0 ${currentConversation ? "hidden md:flex" : "flex"}`}>
@@ -1019,17 +1039,11 @@ export default function ChatPage() {
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
                         <Phone className="w-3 h-3" />
                         {currentConversation.contact_phone}
-                        {currentConversation.client_id && (
-                          <Badge variant="outline" className="ml-2 text-[10px] h-4 px-1.5">
-                            {t("linkedToClient")}
-                          </Badge>
-                        )}
                       </p>
                     </div>
-                    {isAdmin && currentConversation.owner_user_name && (
-                      <Badge variant="outline" className="text-[10px]">
-                        <UserCircle2 className="w-3 h-3 mr-1" />
-                        {currentConversation.owner_user_name}
+                    {currentConversation.has_deal !== undefined && (
+                      <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px] h-4 px-1.5">
+                        {t(currentConversation.has_deal ? "hasDeal" : "hasNoDeal")}
                       </Badge>
                     )}
                   </div>
@@ -1240,28 +1254,6 @@ export default function ChatPage() {
                     >
                       <Paperclip className="w-4 h-4" />
                     </Button>
-                    {/* Registro de ligacao — abre dialog, grava no historico sem enviar nada pro WA */}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const phone = currentConversation?.contact_phone
-                        if (!phone) return
-                        const digits = phone.replace(/\D/g, "")
-                        if (digits.length < 10) return
-                        // Abre so o discador. O registro da ligacao e automatico —
-                        // quando o corretor liga pelo WhatsApp, o proprio WhatsApp
-                        // envia um callLogMesssage via messages.upsert que o backend
-                        // ja processa e cria o card na conversa (ver
-                        // baileys-whatsapp-provider.handleCallLogMessage).
-                        window.location.href = `tel:+${digits}`
-                      }}
-                      disabled={!currentConversation?.contact_phone}
-                      title={currentConversation?.contact_phone ? `Ligar para ${currentConversation.contact_phone}` : "Sem telefone"}
-                    >
-                      <PhoneCall className="w-4 h-4" />
-                    </Button>
                     {/* Emoji picker — insere no cursor do textarea */}
                     <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
                       <PopoverTrigger asChild>
@@ -1292,6 +1284,24 @@ export default function ChatPage() {
                         </div>
                       </PopoverContent>
                     </Popover>
+                    {/* Ligacao pelo WhatsApp — abre a conversa do cliente no
+                        WhatsApp; o corretor toca em ligar la dentro. (Nao existe
+                        link publico que ja inicie a chamada.) O registro e
+                        automatico: o Baileys captura a ligacao e cria o card. */}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const url = whatsappChatUrl(currentConversation?.contact_phone)
+                        if (url) window.open(url, "_blank", "noopener,noreferrer")
+                      }}
+                      disabled={!whatsappChatUrl(currentConversation?.contact_phone)}
+                      title={t("whatsappCall")}
+                      aria-label={t("whatsappCall")}
+                    >
+                      <PhoneCall className="w-4 h-4" />
+                    </Button>
                     <Textarea
                       ref={textareaRef}
                       rows={1}
@@ -1304,7 +1314,7 @@ export default function ChatPage() {
                         }
                       }}
                       placeholder={t("typeAMessage")}
-                      className="flex-1 resize-none min-h-[40px] max-h-[120px]"
+                      className="flex-1 resize-none h-9 min-h-9 max-h-[120px] py-1 md:h-auto md:min-h-[40px] md:py-2"
                       disabled={sending}
                     />
                     <Button

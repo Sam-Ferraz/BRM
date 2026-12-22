@@ -107,7 +107,15 @@ export class ChatService {
     // Re-busca para devolver o estado já com unread_count zerado.
     const refreshed = (await this.conversationRepository.findById(accountId, id))!
     const messages = await this.messageRepository.findByConversation(accountId, id)
-    return { conversation: refreshed, messages }
+    // Mesma regra de match (telefone BR 12/13 ou nome) do atendimento automatico.
+    const has_deal = this.dealRepository
+      ? await this.dealRepository.hasDealForContact(
+          accountId,
+          refreshed.contact_phone,
+          refreshed.client_name || refreshed.contact_name,
+        )
+      : undefined
+    return { conversation: { ...refreshed, has_deal }, messages }
   }
 
   /**

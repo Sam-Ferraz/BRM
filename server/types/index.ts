@@ -494,6 +494,8 @@ export interface ConversationWithDetails extends Conversation {
   owner_user_name?: string | null
   last_message_preview?: string | null
   last_message_direction?: 'inbound' | 'outbound' | null
+  // So no detalhe da conversa: contato tem ao menos 1 negocio na conta
+  has_deal?: boolean
 }
 
 export type MessageDirection = 'inbound' | 'outbound'
