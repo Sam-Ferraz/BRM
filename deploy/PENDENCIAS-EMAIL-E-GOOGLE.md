@@ -60,9 +60,12 @@ silêncio. Três fluxos dependem disso:
 - [ ] **Rodar o sync da landing.** Os endereços que o Google recebeu ainda
       devolvem a página de vendas, porque a landing é atualizada à mão:
       ```bash
-      cd /opt/brm/deploy/subdomain
+      cd /opt/brm/staging/deploy/subdomain
       sudo ./sync-landing.sh
       ```
+      (É `/opt/brm/staging/...`, não `/opt/brm/...`. `/opt/brm` não é um
+      repositório — é a pasta que contém os dois checkouts, `prod/` e
+      `staging/`. A landing sai do checkout que acompanha a trunk.)
       Depois confira que `brm.tec.br/privacy.html` e `brm.tec.br/terms.html`
       abrem os documentos, não a landing.
 

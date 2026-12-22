@@ -4,22 +4,31 @@
 # Roda APENAS no servidor de producao (Hetzner) onde a landing esta
 # instalada em /var/www/brm-landing. Uso:
 #
-#   cd /opt/brm/deploy/subdomain
+#   cd /opt/brm/staging/deploy/subdomain
 #   sudo ./sync-landing.sh
 #
 # Faz:
-#   1. Pull mais recente da trunk (garante landing/ atualizada)
+#   1. Atualiza o checkout a partir da trunk (so se ele estiver NA trunk)
 #   2. rsync landing/ -> /var/www/brm-landing/
-#   3. nginx -t + reload (se mudanca em .conf tambem)
+#   3. copia as paginas legais de public/
+#   4. nginx -t
 #
 # NAO mexe no vhost — se precisar atualizar .conf, rode setup-subdomain.sh
 # (one-shot) ou copie manualmente.
+#
+# Por que rodar a partir de /opt/brm/staging: /opt/brm nao e um repositorio,
+# e so a pasta que contem os dois checkouts (prod/ e staging/). O checkout de
+# staging e o que acompanha a trunk, que e o conteudo que queremos publicado.
+# A landing e um site estatico unico — nao existe "landing de staging".
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LANDING_DIR="/var/www/brm-landing"
-REPO_DIR="/opt/brm"
+# Raiz do repositorio e sempre dois niveis acima deste script
+# (<repo>/deploy/subdomain/sync-landing.sh). Caminho fixo aqui ja quebrou uma
+# vez: o script apontava para /opt/brm, que nao e repositorio nenhum.
+REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "Precisa rodar como root (sudo ./sync-landing.sh)" >&2
@@ -31,10 +40,21 @@ if [ ! -d "$LANDING_DIR" ]; then
   exit 1
 fi
 
-echo "[1/3] Atualizando repo em $REPO_DIR..."
+echo "[1/4] Atualizando repo em $REPO_DIR..."
 cd "$REPO_DIR"
-git fetch origin trunk --quiet
-git reset --hard origin/trunk --quiet
+# So atualiza se o checkout estiver na trunk. Em /opt/brm/prod o deploy e feito
+# pelo GitHub Actions com aprovacao: um `git reset --hard` aqui passaria por
+# cima disso e deixaria a arvore de producao fora de sincronia com o que esta
+# rodando. Nesse caso sincronizamos o que ja existe no disco e avisamos.
+BRANCH_ATUAL="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+if [ "$BRANCH_ATUAL" = "trunk" ]; then
+  git fetch origin trunk --quiet
+  git reset --hard origin/trunk --quiet
+  echo "      checkout atualizado para origin/trunk"
+else
+  echo "      AVISO: checkout esta em '$BRANCH_ATUAL', nao na trunk." >&2
+  echo "      Nao vou mexer no git. Sincronizando os arquivos como estao." >&2
+fi
 
 echo "[2/4] Sincronizando landing/ -> $LANDING_DIR..."
 rsync -av --delete "$SCRIPT_DIR/landing/" "$LANDING_DIR/"
