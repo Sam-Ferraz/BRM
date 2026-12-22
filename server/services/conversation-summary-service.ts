@@ -10,13 +10,19 @@ import OpenAI from 'openai'
  *   1. Cron chama runCycle() a cada N minutos (default 5).
  *   2. Serviço varre conversas cujo last_message_at já passou de 15 minutos
  *      (pausa detectada) E cujo last_summary_at está desatualizado.
- *   3. Pega as mensagens desde o último resumo (ou meia-noite local se nunca
- *      resumido), transcreve áudios inbound via Whisper e gera um resumo
- *      curto com Haiku.
- *   4. Cria um Appointment (type='chat', answered=true) vinculado ao deal
- *      mais recente do mesmo client_phone, marcando scheduled_datetime como
- *      o horário da última mensagem da janela.
- *   5. Atualiza conversations.last_summary_at pra evitar duplicata.
+ *   3. Para cada conversa, procura o atendimento que o ChatService criou pra
+ *      ela naquele dia. NAO achou, nao resume: sem negocio em funil o
+ *      ChatService nao cria atendimento (regra de 2026-12-15) e nao ha onde
+ *      gravar. Essa checagem vem ANTES da IA, pra nao gastar chamada a toa.
+ *   4. Pega as mensagens desde o último resumo (ou o inicio do dia local da
+ *      ultima mensagem, se nunca resumido), transcreve áudios inbound via
+ *      Whisper e gera um resumo curto com Haiku.
+ *   5. GRAVA O RESUMO NO ATENDIMENTO QUE JA EXISTE (UPDATE da description).
+ *      Nao cria atendimento novo: a versao anterior inseria uma segunda
+ *      linha sem `origin` nem `conversation_id`, que aparecia como registro
+ *      manual solto — o corretor abria o atendimento da conversa e nunca via
+ *      o resumo. Ver attachSummaryToAppointment.
+ *   6. Atualiza conversations.last_summary_at pra evitar duplicata.
  *
  * Configuração via env:
  *   ANTHROPIC_API_KEY  — obrigatória (sem ela o serviço roda em dry-run log)
@@ -35,6 +41,20 @@ interface ConversationRow {
   contact_name: string | null
   last_message_at: string
   last_summary_at: string | null
+  /**
+   * last_message_at em TEXTO, com os microssegundos intactos.
+   *
+   * O driver pg entrega timestamp como Date do JavaScript, que so tem
+   * precisao de MILISSEGUNDOS — o Postgres guarda MICROSSEGUNDOS. Mandar
+   * esse Date de volta trunca o valor: 19:45:14.843977 vira 19:45:14.843,
+   * sempre MENOR que o original. Como a elegibilidade e
+   * `last_summary_at < last_message_at`, a conversa nunca saia da fila e era
+   * reprocessada a cada ciclo, eternamente (observado em staging em
+   * 22/12/2026: as mesmas ~9 conversas, "0/9 resumidas, 0 erros", de 5 em 5
+   * minutos). Carregando o valor como texto e devolvendo com cast, ele volta
+   * identico e a conversa sai da fila de verdade.
+   */
+  last_message_at_exato: string
 }
 
 interface MessageRow {
@@ -83,6 +103,7 @@ export class ConversationSummaryService {
     let processed = 0
     let summarized = 0
     let errors = 0
+    let semAtendimento = 0
 
     try {
       const conversations = await this.findConversationsNeedingSummary()
@@ -91,12 +112,24 @@ export class ConversationSummaryService {
       for (const conv of conversations) {
         processed++
         try {
+          // PRIMEIRA COISA: existe atendimento desta conversa no dia? O resumo
+          // ENRIQUECE o atendimento que o ChatService criou, nao cria outro.
+          // Se o contato nao tem negocio em funil, o ChatService nao cria
+          // atendimento nenhum (regra do usuario de 2026-12-15) e aqui nao ha
+          // o que resumir. Checar ANTES de chamar a IA economiza a chamada.
+          const atendimento = await this.findChatAppointmentForDay(conv)
+          if (!atendimento) {
+            semAtendimento++
+            await this.markSummarized(conv.id, conv.last_message_at_exato)
+            continue
+          }
+
           const since = conv.last_summary_at
             ? new Date(conv.last_summary_at)
-            : this.midnightLocal()
+            : this.startOfLocalDay(conv.last_message_at)
           const messages = await this.getMessagesForSummary(conv.id, conv.account_id, since)
           if (messages.length === 0) {
-            await this.markSummarized(conv.id, conv.last_message_at)
+            await this.markSummarized(conv.id, conv.last_message_at_exato)
             continue
           }
 
@@ -107,13 +140,13 @@ export class ConversationSummaryService {
 
           const summary = await this.generateSummary(conv, messages, transcripts)
           if (!summary) {
-            await this.markSummarized(conv.id, conv.last_message_at)
+            await this.markSummarized(conv.id, conv.last_message_at_exato)
             continue
           }
 
           const dealId = await this.findDealForConversation(conv)
-          await this.createAppointment(conv, summary, dealId)
-          await this.markSummarized(conv.id, conv.last_message_at)
+          await this.attachSummaryToAppointment(conv, atendimento.id, summary, dealId)
+          await this.markSummarized(conv.id, conv.last_message_at_exato)
           summarized++
         } catch (err) {
           errors++
@@ -125,7 +158,10 @@ export class ConversationSummaryService {
     }
 
     if (processed > 0) {
-      console.log(`[summary] ciclo concluído: ${summarized}/${processed} resumidas, ${errors} erros`)
+      console.log(
+        `[summary] ciclo concluído: ${summarized}/${processed} resumidas, ` +
+          `${semAtendimento} sem atendimento no dia (contato sem negócio em funil), ${errors} erros`,
+      )
     }
     return { processed, summarized, errors }
   }
@@ -138,7 +174,8 @@ export class ConversationSummaryService {
   private async findConversationsNeedingSummary(): Promise<ConversationRow[]> {
     const res = await this.pool.query<ConversationRow>(
       `SELECT id, account_id, owner_user_id, client_id, contact_phone,
-              contact_name, last_message_at, last_summary_at
+              contact_name, last_message_at, last_summary_at,
+              last_message_at::text AS last_message_at_exato
          FROM conversations
         WHERE last_message_at IS NOT NULL
           AND last_message_at < NOW() - make_interval(mins => $1)
@@ -286,36 +323,113 @@ Resumo:`
     return res.rows[0]?.id ?? null
   }
 
-  private async createAppointment(
+  /**
+   * Atendimento (type='chat', origin='whatsapp') desta conversa no DIA
+   * CALENDARIO da ultima mensagem — criado pelo ChatService.
+   *
+   * Por que o dia da ULTIMA MENSAGEM e nao o dia de hoje: a conversa que
+   * termina as 22h e processada depois da meia-noite (a pausa de 15min cai
+   * no dia seguinte). Ancorar em NOW(), como faz o
+   * findChatOfConversationOnDay do repositorio, nao acharia o atendimento
+   * de ontem e o resumo se perderia justamente nessa virada.
+   */
+  private async findChatAppointmentForDay(
     conv: ConversationRow,
-    summary: string,
-    dealId: number | null
-  ): Promise<void> {
-    const scheduled = conv.last_message_at
-    const client = conv.contact_name || conv.contact_phone
-    await this.pool.query(
-      `INSERT INTO appointments (
-         account_id, client, type, scheduled_datetime, description,
-         answered, property_name, user_id, audio_url, deal_id,
-         schedule_action
-       ) VALUES ($1, $2, 'chat', $3, $4, true, NULL, $5, NULL, $6, NULL)`,
-      [conv.account_id, client, scheduled, `[Resumo automático] ${summary}`, conv.owner_user_id, dealId]
+  ): Promise<{ id: number; deal_id: number | null } | null> {
+    // A data de referencia sai do proprio banco (JOIN em conversations) em vez
+    // de ser enviada daqui. Mandar um Date do Node e cast pra ::timestamp
+    // dependeria do fuso do processo Node na serializacao: num servidor que
+    // nao estivesse em UTC o valor chegaria deslocado e, perto da meia-noite,
+    // comparado contra o dia errado. Resolvendo no SQL, o risco some.
+    const res = await this.pool.query<{ id: number; deal_id: number | null }>(
+      `SELECT a.id, a.deal_id
+         FROM appointments a
+         JOIN conversations c ON c.id = a.conversation_id
+        WHERE a.account_id = $1
+          AND a.conversation_id = $2
+          AND a.origin = 'whatsapp'
+          AND a.type = 'chat'
+          AND (a.created_at       AT TIME ZONE 'UTC' AT TIME ZONE $3)::date
+            = (c.last_message_at  AT TIME ZONE 'UTC' AT TIME ZONE $3)::date
+        ORDER BY a.created_at DESC
+        LIMIT 1`,
+      [conv.account_id, conv.id, this.timezone],
     )
+    return res.rows[0] ?? null
   }
 
-  private async markSummarized(conversationId: number, lastMessageAt: string): Promise<void> {
+  /**
+   * Grava o resumo NO atendimento que ja existe, em vez de inserir uma linha
+   * nova.
+   *
+   * O INSERT anterior criava um segundo atendimento pro mesmo acontecimento,
+   * e pior: sem preencher `origin` (caindo no default 'manual') nem
+   * `conversation_id`. O resumo aparecia como registro manual do corretor,
+   * desvinculado da conversa — o corretor abria o atendimento da conversa e
+   * lia o texto fixo do ChatService, nunca o resumo. Essas linhas tambem
+   * escapavam do indice uniq_atendimento_chat_conversa_dia, que e parcial em
+   * origin='whatsapp' AND conversation_id IS NOT NULL, entao inflavam a
+   * contagem do grafico Atendimentos & Visitas.
+   *
+   * deal_id so e preenchido se ainda estiver vazio: o vinculo que o corretor
+   * fez a mao vale mais que o palpite por telefone do findDealForConversation.
+   */
+  private async attachSummaryToAppointment(
+    conv: ConversationRow,
+    appointmentId: number,
+    summary: string,
+    dealId: number | null,
+  ): Promise<void> {
     await this.pool.query(
-      `UPDATE conversations SET last_summary_at = $1 WHERE id = $2`,
-      [lastMessageAt, conversationId]
+      `UPDATE appointments
+          SET description = $1,
+              scheduled_datetime = $2::timestamp,
+              answered = true,
+              deal_id = COALESCE(deal_id, $3),
+              updated_at = CURRENT_TIMESTAMP
+        WHERE id = $4 AND account_id = $5`,
+      [
+        `[Resumo automático] ${summary}`,
+        // Texto exato + cast, pelo mesmo motivo do markSummarized: nao deixar
+        // o valor passar por Date do JavaScript e perder microssegundo.
+        conv.last_message_at_exato,
+        dealId,
+        appointmentId,
+        conv.account_id,
+      ],
     )
   }
 
   /**
-   * Meia-noite local da timezone configurada (America/Sao_Paulo por default).
-   * Usado como ancora quando conversa nunca foi resumida ainda.
+   * Marca ate onde a conversa ja foi resumida.
+   *
+   * Recebe o valor em TEXTO (last_message_at_exato) e devolve com cast
+   * explicito pra ::timestamp, sem passar por Date do JavaScript. Assim o
+   * microssegundo sobrevive, last_summary_at fica EXATAMENTE igual a
+   * last_message_at, e a conversa deixa de ser elegivel — que e o ponto.
+   * Ver o comentario em ConversationRow.last_message_at_exato.
    */
-  private midnightLocal(): Date {
-    const now = new Date()
+  private async markSummarized(conversationId: number, lastMessageAtExato: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE conversations SET last_summary_at = $1::timestamp WHERE id = $2`,
+      [lastMessageAtExato, conversationId]
+    )
+  }
+
+  /**
+   * Meia-noite local do DIA DE UMA DATA, na timezone configurada.
+   * Usado como ancora quando a conversa nunca foi resumida ainda.
+   *
+   * Antes isso era midnightLocal(), ancorado em `new Date()` — a meia-noite de
+   * HOJE. A conversa que terminava as 22h so fica elegivel 15 minutos depois;
+   * se o ciclo a pegasse ja depois da meia-noite, a janela de mensagens
+   * comecava hoje de madrugada, nenhuma mensagem de ontem entrava, o
+   * getMessagesForSummary voltava vazio e a conversa era marcada como
+   * resumida sem NUNCA ter gerado resumo — em silencio. Ancorando no dia da
+   * referencia (a ultima mensagem), a virada do dia deixa de engolir resumo.
+   */
+  private startOfLocalDay(reference: string | Date): Date {
+    const now = reference instanceof Date ? reference : new Date(reference)
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: this.timezone,
       year: 'numeric',
