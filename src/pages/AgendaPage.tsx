@@ -28,7 +28,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs"
-import { ArrowLeft, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Users } from "lucide-react"
+import { AlertTriangle, ArrowLeft, Calendar as CalendarIcon, CheckCircle2, ChevronLeft, ChevronRight, Plus, Users } from "lucide-react"
 import { api, type AgendaItem } from "@/lib/api-client"
 import { useAuth } from "@/hooks/use-auth"
 import { useToast } from "@/hooks/use-toast"
@@ -52,6 +52,16 @@ export default function AgendaPage() {
   const [viewAll, setViewAll] = useState(false)
   const [items, setItems] = useState<AgendaItem[]>([])
   const [loading, setLoading] = useState(false)
+
+  // null = ainda nao sabemos (carregando ou falhou): nao mostra o indicador
+  const [googleConnected, setGoogleConnected] = useState<boolean | null>(null)
+  useEffect(() => {
+    api.googleCalendar
+      .getStatus()
+      .then((res) => setGoogleConnected(res.data.connected))
+      .catch(() => setGoogleConnected(null))
+  }, [])
+  const googleStatusLabel = t(googleConnected ? "googleCalendarConnected" : "googleCalendarNotConnected")
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -195,6 +205,23 @@ export default function AgendaPage() {
                   >
                     <Users className="w-4 h-4 mr-2" />
                     {viewAll ? "Time (todos)" : "Meu"}
+                  </Button>
+                )}
+                {/* Situacao da conexao com o Google Agenda do proprio usuario */}
+                {googleConnected !== null && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link
+                      to="/settings/google-calendar"
+                      title={googleStatusLabel}
+                      aria-label={googleStatusLabel}
+                    >
+                      {t("googleCalendarLabel")}
+                      {googleConnected ? (
+                        <CheckCircle2 className="w-5 h-5 ml-2 fill-emerald-100 text-emerald-700" aria-hidden="true" />
+                      ) : (
+                        <AlertTriangle className="w-5 h-5 ml-2 fill-amber-100 text-amber-700" aria-hidden="true" />
+                      )}
+                    </Link>
                   </Button>
                 )}
                 <Button size="sm" onClick={() => handleCreateEvent()}>
