@@ -219,7 +219,7 @@ export function BottomNav() {
           className="absolute left-0 top-0 bottom-0 z-10 px-2 flex items-center justify-center text-[#0c343d] hover:bg-accent/60 transition-colors"
           style={{ background: "linear-gradient(to right, hsl(var(--card)) 65%, transparent)" }}
         >
-          <ChevronLeft className="w-9 h-9" strokeWidth={2.5} />
+          <ChevronLeft className="w-[38px] h-[55px] md:w-9 md:h-9" strokeWidth={2.5} />
         </button>
       )}
       {canScrollRight && (
@@ -230,7 +230,7 @@ export function BottomNav() {
           className="absolute right-0 top-0 bottom-0 z-10 px-2 flex items-center justify-center text-[#0c343d] hover:bg-accent/60 transition-colors"
           style={{ background: "linear-gradient(to left, hsl(var(--card)) 65%, transparent)" }}
         >
-          <ChevronRight className="w-9 h-9" strokeWidth={2.5} />
+          <ChevronRight className="w-[38px] h-[55px] md:w-9 md:h-9" strokeWidth={2.5} />
         </button>
       )}
       <nav

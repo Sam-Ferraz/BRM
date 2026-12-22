@@ -711,7 +711,7 @@ export default function DealsPage() {
                   className="h-8 px-2"
                   title="Visualização em lista"
                 >
-                  <List className="w-4 h-4" />
+                  <List className="w-5 h-5 md:w-4 md:h-4" />
                 </Button>
                 <Button
                   size="sm"
@@ -720,7 +720,7 @@ export default function DealsPage() {
                   className="h-8 px-2"
                   title="Visualização em Kanban (colunas por fase)"
                 >
-                  <LayoutGrid className="w-4 h-4" />
+                  <LayoutGrid className="w-5 h-5 md:w-4 md:h-4" />
                 </Button>
               </div>
             </div>

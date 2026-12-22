@@ -344,7 +344,7 @@ export default function HomePage() {
                 title="Visualizacao em lista"
                 className="h-8 w-8 flex items-center justify-center rounded bg-transparent text-[#0c343d] hover:bg-[#0c343d] hover:text-white transition-colors"
               >
-                <List className="w-4 h-4" />
+                <List className="w-5 h-5 md:w-4 md:h-4" />
               </button>
               <button
                 type="button"
@@ -352,7 +352,7 @@ export default function HomePage() {
                 onClick={() => navigate("/deals")}
                 className="h-8 w-8 flex items-center justify-center rounded bg-transparent text-[#0c343d] hover:bg-[#0c343d] hover:text-white transition-colors"
               >
-                <LayoutGrid className="w-4 h-4" />
+                <LayoutGrid className="w-5 h-5 md:w-4 md:h-4" />
               </button>
             </div>
           </div>
