@@ -77,11 +77,40 @@ silêncio. Três fluxos dependem disso:
       **Não remova essa metatag** — tirar derruba a posse e, junto, a
       verificação da marca.
 
+- [x] **Google Calendar configurado em produção** (22/12/2026). O `.env` de
+      produção não tinha **nenhuma** variável do Google — por isso a agenda só
+      funcionava em staging. Copiadas as credenciais do staging (é o mesmo
+      cliente OAuth) e gravado o endereço de retorno de produção. No console do
+      Google foram cadastrados os endereços de produção, que também não
+      existiam:
+      `https://app.brm.tec.br/api/google-calendar/callback` e a origem
+      `https://app.brm.tec.br`.
+
 - [ ] **A partir de 23/12/2026: repetir a verificação da marca.** O Google
       exige esperar 24h depois de comprovar a posse para os sistemas dele
       atualizarem. Caminho: Google Auth Platform → Branding → painel "Status da
       verificação" → **Ver problemas** → marcar *"Corrigi os problemas"* →
       Continuar.
+      Efeito: o app passa a aparecer como **"BRM"** na tela de permissão, em vez
+      de "brm.tec.br". **Não tira a tela amarela** — essa é a verificação
+      seguinte.
+
+- [ ] **29/12/2026: gravar o vídeo da verificação de acesso a dados.**
+      É o que remove de vez o aviso *"O Google não verificou este app"*.
+      - Gravação de tela de 2 a 3 minutos, feita pelo próprio Samuel. **Não
+        precisa de cliente nenhum** — conta de teste serve.
+      - Tem que mostrar, sem cortes: o clique em conectar dentro do BRM, a tela
+        de permissão do Google inteira, e os eventos aparecendo no BRM.
+      - **A tela de permissão do Google precisa estar em inglês** (há um
+        seletor de idioma no rodapé dela). O BRM também tem versão em inglês.
+      - Sobe no YouTube como **não listado**; o link vai no formulário.
+      - Pré-requisito: a verificação da marca já ter passado. Antes disso a
+        tela mostra "brm.tec.br" e o vídeo nasce reprovado.
+      - Claude escreve o roteiro de cliques antes da gravação.
+
+- [ ] **Avisar os corretores sobre a tela amarela** enquanto a análise do
+      Google não sai. É problema de comunicação, não técnico: sem aviso prévio,
+      o corretor lê "não seguro" e desiste de conectar.
 
 - [ ] **Confirmar o estado real das variáveis de e-mail** (comando mais acima).
 
@@ -115,6 +144,18 @@ Tudo abaixo acontece no painel do **registro.br**. Faça de uma vez só.
 ---
 
 ## Bloco 3 — Dentro de 60 dias
+
+- [ ] **Tirar as credenciais do WhatsApp de dentro da pasta de deploy.**
+      Em produção elas moram em `/opt/brm/prod/auth/whatsapp/` (pastas `1` e
+      `4`), e produção **não tem** a variável `WHATSAPP_AUTH_DIR` — o staging
+      tem. Um deploy que limpe a pasta leva as credenciais junto, e aí todos os
+      corretores precisam ler QR code de novo. Isso já derrubou o BRM inteiro
+      uma vez.
+      Cuidado ao fazer: o destino tem que ser **diferente** do que o staging
+      usa (`/opt/brm/shared/auth/whatsapp`). Se os dois apontarem para a mesma
+      pasta, as duas instâncias brigam pela mesma sessão do WhatsApp.
+      Ordem correta: copiar o conteúdo atual para o destino novo **antes** de
+      definir a variável, senão a sessão se perde.
 
 - [ ] **DMARC.** Depois que SPF e DKIM estiverem no ar, publique DMARC.
       Sem ele qualquer um pode mandar e-mail se passando por `@brm.tec.br`.
