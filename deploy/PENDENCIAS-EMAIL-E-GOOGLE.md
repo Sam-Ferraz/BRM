@@ -57,19 +57,33 @@ silêncio. Três fluxos dependem disso:
 
 ## Bloco 1 — Fazer agora (destrava o resto)
 
-- [ ] **Rodar o sync da landing.** Os endereços que o Google recebeu ainda
-      devolvem a página de vendas, porque a landing é atualizada à mão:
+- [x] **Rodar o sync da landing** (feito em 22/12/2026). `privacy.html` e
+      `terms.html` passaram a devolver os documentos de verdade em
+      `brm.tec.br`, e não mais a página de vendas.
       ```bash
-      cd /opt/brm/staging/deploy/subdomain
+      cd /opt/brm/staging
+      git fetch origin trunk --quiet && git reset --hard origin/trunk --quiet
+      cd deploy/subdomain
       sudo ./sync-landing.sh
       ```
       (É `/opt/brm/staging/...`, não `/opt/brm/...`. `/opt/brm` não é um
       repositório — é a pasta que contém os dois checkouts, `prod/` e
       `staging/`. A landing sai do checkout que acompanha a trunk.)
-      Depois confira que `brm.tec.br/privacy.html` e `brm.tec.br/terms.html`
-      abrem os documentos, não a landing.
 
-- [ ] **Confirmar o estado real das variáveis de e-mail** (comando acima).
+- [x] **Posse do domínio comprovada no Google Search Console** (22/12/2026).
+      Propriedade `https://brm.tec.br/` criada na conta `suite.s.2024@gmail.com`
+      — a mesma dona do projeto no Cloud, o que é obrigatório. Método: metatag
+      `google-site-verification` no `<head>` da landing.
+      **Não remova essa metatag** — tirar derruba a posse e, junto, a
+      verificação da marca.
+
+- [ ] **A partir de 23/12/2026: repetir a verificação da marca.** O Google
+      exige esperar 24h depois de comprovar a posse para os sistemas dele
+      atualizarem. Caminho: Google Auth Platform → Branding → painel "Status da
+      verificação" → **Ver problemas** → marcar *"Corrigi os problemas"* →
+      Continuar.
+
+- [ ] **Confirmar o estado real das variáveis de e-mail** (comando mais acima).
 
 ---
 
