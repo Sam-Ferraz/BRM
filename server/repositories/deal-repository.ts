@@ -10,7 +10,18 @@ export class DealRepository extends BaseRepository {
    * Usado pela regra de atendimento auto: so conta atendimento se o
    * contato ja esta no funil (tem negocio criado).
    */
-  async hasDealForContact(accountId: number, contactPhone: string, contactName?: string | null): Promise<boolean> {
+  /**
+   * True se o contato tem pelo menos um negócio DENTRO DE UM FUNIL.
+   *
+   * Regra do usuário (2026-12-15): o indicador de atendimento só vale para
+   * conversas cujo negócio esteja cadastrado em algum funil. `pipeline_id` é
+   * nullable (ver V2026_11_20_03), então negócio solto existe de verdade na
+   * base — antes ele contava atendimento, e não deveria.
+   *
+   * O match do contato é por telefone normalizado (com as variantes BR de 12
+   * e 13 dígitos, por causa do 9 depois do DDD) OU por nome exato.
+   */
+  async hasDealInPipelineForContact(accountId: number, contactPhone: string, contactName?: string | null): Promise<boolean> {
     const client = await this.getClient()
     try {
       const digits = (contactPhone || '').replace(/\D/g, '')
@@ -25,6 +36,8 @@ export class DealRepository extends BaseRepository {
       const result = await client.query(
         `SELECT 1 FROM deals d
          WHERE d.account_id = $1
+           -- Negócio precisa estar em algum funil pra contar atendimento
+           AND d.pipeline_id IS NOT NULL
            AND (
              -- (A) match por telefone normalizado (variantes BR)
              (d.client_phone IS NOT NULL AND d.client_phone <> ''

@@ -107,9 +107,13 @@ export class ChatService {
     // Re-busca para devolver o estado já com unread_count zerado.
     const refreshed = (await this.conversationRepository.findById(accountId, id))!
     const messages = await this.messageRepository.findByConversation(accountId, id)
-    // Mesma regra de match (telefone BR 12/13 ou nome) do atendimento automatico.
+    // Mesma regra de match (telefone BR 12/13 ou nome) do atendimento
+    // automatico — incluindo a exigencia de o negocio estar DENTRO DE UM
+    // FUNIL (regra de 2026-12-15). A paridade e o ponto do selo: se ele
+    // acendesse pra negocio solto, o corretor veria o selo e esperaria o
+    // atendimento aparecer no grafico, e ele nao apareceria.
     const has_deal = this.dealRepository
-      ? await this.dealRepository.hasDealForContact(
+      ? await this.dealRepository.hasDealInPipelineForContact(
           accountId,
           refreshed.contact_phone,
           refreshed.client_name || refreshed.contact_name,
@@ -617,11 +621,11 @@ export class ChatService {
         if (!bilateral) return
       }
 
-      // GATE 2: contato precisa ter pelo menos 1 Deal (negocio) na account.
-      // Sempre aplicado (inclusive pra callTrigger) pra manter consistencia
-      // com o filtro do /chat.
+      // GATE 2: contato precisa ter pelo menos 1 Deal (negocio) DENTRO DE UM
+      // FUNIL na account. Negocio solto, fora de funil, nao conta (regra do
+      // usuario em 2026-12-15). Sempre aplicado, inclusive pra callTrigger.
       if (this.dealRepository) {
-        const hasDeal = await this.dealRepository.hasDealForContact(
+        const hasDeal = await this.dealRepository.hasDealInPipelineForContact(
           accountId,
           conversation.contact_phone,
           conversation.contact_name,
@@ -639,17 +643,28 @@ export class ChatService {
       }
 
       const clientLabel = conversation.contact_name?.trim() || conversation.contact_phone
-      await this.appointmentRepository.create(accountId, {
-        client: clientLabel,
-        type: 'chat',
-        scheduled_datetime: new Date().toISOString(),
-        description: 'Atendimento gerado automaticamente a partir de conversa do WhatsApp.',
-        answered: true,
-        property_name: null,
-        user_id: conversation.owner_user_id,
-        origin: 'whatsapp',
-        conversation_id: conversation.id,
-      })
+      try {
+        await this.appointmentRepository.create(accountId, {
+          client: clientLabel,
+          type: 'chat',
+          scheduled_datetime: new Date().toISOString(),
+          description: 'Atendimento gerado automaticamente a partir de conversa do WhatsApp.',
+          answered: true,
+          property_name: null,
+          user_id: conversation.owner_user_id,
+          origin: 'whatsapp',
+          conversation_id: conversation.id,
+        })
+      } catch (error) {
+        // 23505 = unique_violation. Entre o findChatOfConversationOnDay acima
+        // e este INSERT cabe outra mensagem da mesma conversa (cliente manda e
+        // corretor responde quase junto) — as duas passam pela verificação e
+        // tentam inserir. O índice uniq_atendimento_chat_conversa_dia barra a
+        // segunda, e perder essa corrida é o resultado CERTO: o atendimento do
+        // dia já está registrado. Não é erro, não loga como erro.
+        if ((error as { code?: string })?.code === '23505') return
+        throw error
+      }
     } catch (error) {
       console.error('[ChatService] Falha ao registrar atendimento automático:', error)
     }
