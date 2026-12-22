@@ -181,6 +181,8 @@ export default function ChatPage() {
     async (id: number) => {
       try {
         const result = await api.chat.getConversation(id)
+        // Resposta atrasada: o usuario ja voltou ou abriu outra conversa.
+        if (selectedIdRef.current !== id) return
         setCurrentConversation((prev) => {
           if (prev?.id === result.conversation.id && prev.last_message_at === result.conversation.last_message_at && prev.unread_count === result.conversation.unread_count && prev.has_deal === result.conversation.has_deal) {
             return prev
@@ -427,6 +429,9 @@ export default function ChatPage() {
     } else {
       setCurrentConversation(null)
       setMessages([])
+      // Sem zerar, reabrir a mesma conversa parecia "nada mudou" e a tela
+      // ficava em "Nenhuma mensagem ainda".
+      messagesSignatureRef.current = ""
     }
   }, [selectedId, fetchConversation])
 
