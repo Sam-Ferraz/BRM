@@ -462,9 +462,30 @@ whatsappSessionRepository
     // Concorrencia 3 + delay 2s entre batches pra nao saturar o WhatsApp
     // (que pode detectar flood de connects do mesmo IP como abuse).
     try {
-      const userIds = await whatsappSessionRepository.findBaileysUserIdsToResume(60)
+      // Quem manda e o disco, nao o banco. Antes isso pedia sessoes
+      // 'disconnected' atualizadas nos ultimos 60s e nunca mais pescava uma
+      // sessao que tivesse caido fora dessa janela — producao ficou 88 dias
+      // parada assim, sem UMA linha de log, porque o `return` de lista vazia
+      // acontecia antes do console.log. Agora sempre loga o que achou.
+      const candidatos = await whatsappSessionRepository.findBaileysUserIds()
+      const userIds: number[] = []
+      const semCredencial: number[] = []
+      for (const userId of candidatos) {
+        if (await baileysProviderSingleton.hasStoredAuth(userId)) userIds.push(userId)
+        else semCredencial.push(userId)
+      }
+      console.log(
+        `🔁 Auto-resume: ${candidatos.length} sessao(oes) Baileys no banco, ` +
+          `${userIds.length} com credencial em disco, ${semCredencial.length} sem ` +
+          `(authDir=${baileysProviderSingleton.getAuthDir()})`,
+      )
+      if (semCredencial.length > 0) {
+        console.warn(
+          `🔁 Auto-resume: user(s) ${semCredencial.join(', ')} precisam ler QR de novo ` +
+            `— nao ha pareamento gravado em disco pra eles`,
+        )
+      }
       if (userIds.length === 0) return
-      console.log(`🔁 Auto-resume: ${userIds.length} sessao(oes) Baileys pra tentar reconectar`)
       const BATCH = 3
       const DELAY_MS = 2000
       for (let i = 0; i < userIds.length; i += BATCH) {

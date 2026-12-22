@@ -143,22 +143,30 @@ export class WhatsAppSessionRepository extends BaseRepository {
   }
 
   /**
-   * Boot: lista user_ids de sessoes Baileys que estavam ativas antes do
-   * restart pra o server tentar re-subir os sockets automaticamente,
-   * reaproveitando o auth state em disco. Chamado DEPOIS de
-   * resetStaleConnectedSessions (que marca tudo disconnected); por isso
-   * usamos a janela de updated_at recente pra pegar essas que acabaram
-   * de ser resetadas.
+   * Boot: lista TODOS os user_ids de sessoes Baileys, qualquer status.
+   *
+   * Nao filtra por status nem por janela de tempo DE PROPOSITO. A versao
+   * anterior pedia status='disconnected' E updated_at nos ultimos 60
+   * segundos, contando com o resetStaleConnectedSessions ter acabado de
+   * tocar a linha. Isso criava uma armadilha de mao unica: o reset so
+   * mexe em connected/pending_qr/connecting, entao uma sessao que ja
+   * estivesse 'disconnected' ha mais de 60s nunca mais entrava na janela,
+   * e o auto-resume a ignorava em todo restart seguinte, para sempre.
+   * Producao ficou 88 dias parada exatamente assim (diagnosticado em
+   * 22/12/2026: status disconnected desde 25/09, zero linha no journal).
+   *
+   * Quem decide se vale tentar reconectar e o DISCO, nao o banco: o
+   * chamador cruza esta lista com hasStoredAuth(). Isso e seguro porque o
+   * provider apaga a pasta de credenciais quando o WhatsApp responde
+   * loggedOut, entao pasta existindo == pareamento possivelmente valido.
+   * Sessao morta nao deixa arquivo pra tras, e nao ha risco de ficar
+   * martelando o WhatsApp com credencial deslogada.
    */
-  async findBaileysUserIdsToResume(withinSeconds = 30): Promise<number[]> {
+  async findBaileysUserIds(): Promise<number[]> {
     const client = await this.getClient()
     try {
       const result = await client.query(
-        `SELECT user_id FROM whatsapp_sessions
-         WHERE provider = 'baileys'
-           AND status = 'disconnected'
-           AND updated_at > NOW() - ($1 || ' seconds')::INTERVAL`,
-        [String(withinSeconds)],
+        `SELECT user_id FROM whatsapp_sessions WHERE provider = 'baileys'`,
       )
       return result.rows.map((r: any) => Number(r.user_id))
     } finally {

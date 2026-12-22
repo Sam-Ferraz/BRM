@@ -231,6 +231,33 @@ export class BaileysWhatsAppProvider implements WhatsAppProvider {
     return session?.state ?? { status: 'idle' }
   }
 
+  /**
+   * Existe pareamento gravado em disco pra este usuario?
+   *
+   * Usado pelo auto-resume do boot pra decidir se vale tentar reconectar
+   * sem incomodar o corretor com QR. O disco e a fonte da verdade, e nao o
+   * status no banco: quando o WhatsApp responde loggedOut, o handler de
+   * connection.close apaga this.authDir inteiro. Logo, creds.json existindo
+   * significa que o pareamento pode valer; nao existindo, QR e inevitavel.
+   *
+   * creds.json e o arquivo que o useMultiFileAuthState do Baileys grava —
+   * checamos ele, e nao a pasta, porque a pasta e recriada vazia em varios
+   * caminhos (mkdir recursive no connect) e existir vazia nao significa nada.
+   */
+  async hasStoredAuth(ownerUserId: number): Promise<boolean> {
+    try {
+      await fs.access(path.join(this.authDir, String(ownerUserId), 'creds.json'))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** Caminho raiz das credenciais, pra logar no boot em que pasta estamos. */
+  getAuthDir(): string {
+    return this.authDir
+  }
+
   async stopSession(ownerUserId: number): Promise<void> {
     const session = this.sessions.get(ownerUserId)
     if (session) {
