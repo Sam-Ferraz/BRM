@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { TableScrollBar } from "@/components/table-scroll-bar"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -293,6 +294,7 @@ export default function AppointmentsPage() {
                     <TableHead>{t('description')}</TableHead>
                     <TableHead className="text-right">{t('actions')}</TableHead>
                   </TableRow>
+                  <TableScrollBar colSpan={7} />
                 </TableHeader>
                 <TableBody>
                   {appointments.map((appointment) => (
