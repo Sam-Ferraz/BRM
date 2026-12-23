@@ -23,6 +23,16 @@ import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
 import { formatDateOnly } from "@/lib/datetime"
 
+/** Titulo de coluna: completo no computador, curto (com quebra fixa) no celular. */
+function ResponsiveLabel({ full, short }: { full: string; short: string }) {
+  return (
+    <>
+      <span className="hidden sm:inline">{full}</span>
+      <span className="inline-block whitespace-pre sm:hidden">{short}</span>
+    </>
+  )
+}
+
 export default function FollowUpsPage() {
   const { t } = useTranslation()
   const [followUps, setFollowUps] = useState<FollowUpWithDetails[]>([])
@@ -308,9 +318,9 @@ export default function FollowUpsPage() {
                         className="cursor-pointer"
                         onClick={() => handleSort("next_action_date")}
                       >
-                        {t('nextActionDate')} {sortBy === "next_action_date" && (sortOrder === "asc" ? "↑" : "↓")}
+                        <ResponsiveLabel full={t('nextActionDate')} short={t('nextActionDateShort')} /> {sortBy === "next_action_date" && (sortOrder === "asc" ? "↑" : "↓")}
                       </TableHead>
-                      <TableHead>{t('followUpStatus')}</TableHead>
+                      <TableHead className="min-w-[110px] sm:min-w-0"><ResponsiveLabel full={t('followUpStatus')} short={t('followUpStatusShort')} /></TableHead>
                       <TableHead>{t('completed')}</TableHead>
                       <TableHead className="text-right">{t('actions')}</TableHead>
                     </TableRow>
@@ -424,8 +434,8 @@ export default function FollowUpsPage() {
                       <TableHead>{t('client')}</TableHead>
                       <TableHead>{t('gsv')}</TableHead>
                       <TableHead>{t('status')}</TableHead>
-                      <TableHead>{t('originDate')}</TableHead>
-                      <TableHead>{t('dealTitle')}</TableHead>
+                      <TableHead><ResponsiveLabel full={t('originDate')} short={t('originDateShort')} /></TableHead>
+                      <TableHead><ResponsiveLabel full={t('dealTitle')} short={t('dealTitleShort')} /></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
