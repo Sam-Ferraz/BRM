@@ -66,7 +66,7 @@ export default function ConfigPage() {
     },
     {
       key: 'ai-agent',
-      label: 'IA Pré-Atendimento',
+      label: 'IA Pré-Atendimento (BETA)',
       icon: Bot,
       to: '/settings/ai-agent',
       iconBg: 'bg-purple-100 dark:bg-purple-950/40',
