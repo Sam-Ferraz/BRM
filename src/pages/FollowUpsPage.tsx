@@ -425,7 +425,7 @@ export default function FollowUpsPage() {
                       <TableHead>{t('gsv')}</TableHead>
                       <TableHead>{t('status')}</TableHead>
                       <TableHead>{t('originDate')}</TableHead>
-                      <TableHead>{t('propertyName')}</TableHead>
+                      <TableHead>{t('dealTitle')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -455,7 +455,7 @@ export default function FollowUpsPage() {
                           </Badge>
                         </TableCell>
                         <TableCell>{deal.origin_date ? formatDateOnly(deal.origin_date) : '-'}</TableCell>
-                        <TableCell>{deal.property_name || '-'}</TableCell>
+                        <TableCell>{deal.description || '-'}</TableCell>
                       </TableRow>
                     ))}
                     {dealsWithoutFollowUps.length === 0 && (
