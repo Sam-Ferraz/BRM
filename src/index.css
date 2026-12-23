@@ -235,3 +235,31 @@ textarea:focus-visible,
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
+/* Datas do periodo no BI: texto centralizado; tocar em qualquer ponto do campo
+   abre o calendario (o indicador cobre o campo todo). */
+.bi-date {
+  position: relative;
+  text-align: center;
+}
+.bi-date::-webkit-datetime-edit {
+  flex: 1 1 0%;
+  text-align: center;
+}
+.bi-date::-webkit-date-and-time-value {
+  text-align: center;
+}
+.bi-date::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-position: right center;
+  background-size: 15px 15px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.bi-date-plain::-webkit-calendar-picker-indicator {
+  opacity: 0;
+}
