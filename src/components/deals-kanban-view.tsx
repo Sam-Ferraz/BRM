@@ -523,7 +523,7 @@ export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange, onT
                   </Badge>
                 </div>
                 {totalValue > 0 && (
-                  <div className="text-[11px] mt-0.5 opacity-70">
+                  <div className="whitespace-nowrap text-[11px] mt-0.5 opacity-70">
                     Total: {formatCurrency(totalValue)}
                   </div>
                 )}
@@ -729,7 +729,7 @@ function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, 
           </div>
         )}
         {deal.gsv && parseFloat(String(deal.gsv)) > 0 && (
-          <div className="font-medium text-foreground">
+          <div className="whitespace-nowrap font-medium text-foreground">
             {formatCurrency(deal.gsv)}
           </div>
         )}

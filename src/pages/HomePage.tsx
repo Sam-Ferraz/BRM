@@ -475,7 +475,7 @@ export default function HomePage() {
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-1.5">
-                      <span className="text-xs font-semibold">{formatCurrency(deal.gsv)}</span>
+                      <span className="whitespace-nowrap text-xs font-semibold">{formatCurrency(deal.gsv)}</span>
                       <Badge
                         variant="outline"
                         className={cn(
