@@ -1,7 +1,7 @@
 import { describe, it, expect, jest } from '@jest/globals'
 import {
   BiService,
-  CADENCE_SLA_DAYS,
+  summarizeFirstContact,
   classifyAgendaEvent,
   daysBetweenInclusive,
   periodGoal,
@@ -40,10 +40,9 @@ describe('BiService helpers', () => {
 describe('BiService.getOverview', () => {
   const funnel = { leads: 10, attended: 8, scheduled: 5, visited: 3, proposals: 2, sold: 1 }
   const work = { appointments: 40, schedules: 12, visits: 6, proposals: 2, sales: 1 }
-  const cadence = {
-    total: 4, answered: 3, in_cadence: 1, no_return: 0, d0_2: 2, d3_5: 1, d6_sla: 0,
-    dsla_14: 0, d15_plus: 0, avg_days: 1.7, overdue_now: 1,
-  }
+  const firstContact = [
+    { user_id: 4, user_name: 'Bianca', attended: 3, total_seconds: 900, min_seconds: 60, max_seconds: 600 },
+  ]
 
   function build() {
     const repo = {
@@ -54,7 +53,8 @@ describe('BiService.getOverview', () => {
         { origin: 'referral', leads: 3, sold: 1 },
       ]),
       countNewDeals: jest.fn(async (..._args: any[]) => 8),
-      getCadence: jest.fn(async (..._args: any[]) => cadence),
+      getCalls: jest.fn(async (..._args: any[]) => ({ total: 0 })),
+      getFirstContact: jest.fn(async (..._args: any[]) => firstContact),
       getSecretary: jest.fn(async (..._args: any[]) => ({ ai_enabled: false })),
       getAgenda: jest.fn(async (..._args: any[]) => [
         { kind: 'schedule', id: 1, title: 'Casal Andrade', detail: 'visit', place: null, user_name: 'Fernanda', local_at: '2026-12-18T15:00', all_day: false },
@@ -79,7 +79,7 @@ describe('BiService.getOverview', () => {
     expect(users.sumMonthlyGoal).toHaveBeenCalledWith(1, 4)
     // Período anterior do mesmo tamanho, colado antes do atual.
     expect(repo.countNewDeals).toHaveBeenCalledWith(1, { ...period, from: '2026-12-09', to: '2026-12-13' })
-    expect(repo.getCadence).toHaveBeenCalledWith(1, period, CADENCE_SLA_DAYS)
+    expect(repo.getFirstContact).toHaveBeenCalledWith(1, period)
 
     expect(result.period.days).toBe(5)
     expect(result.funnel).toEqual(funnel)
@@ -94,8 +94,34 @@ describe('BiService.getOverview', () => {
         { origin: 'referral', leads: 3, sold: 1 },
       ],
     })
-    expect(result.cadence.slaDays).toBe(CADENCE_SLA_DAYS)
+    expect(result.firstContact.scope).toBe('user')
     expect(result.agenda.counts).toEqual({ arrival: 1, birthday: 1, award: 0, convention: 1, event: 0 })
     expect(result.agenda.items.map((i) => i.type)).toEqual(['arrival', 'birthday', 'convention'])
+  })
+})
+
+describe('summarizeFirstContact', () => {
+  const rows = [
+    { user_id: 1, user_name: 'Paulo', attended: 1, total_seconds: 5100, min_seconds: 5100, max_seconds: 5100 },
+    { user_id: 2, user_name: 'Bianca', attended: 3, total_seconds: 900, min_seconds: 60, max_seconds: 600 },
+  ]
+
+  it('time: menor e maior media por usuario; medio pesa todos os atendimentos', () => {
+    expect(summarizeFirstContact(rows, false)).toEqual({
+      attended: 4,
+      scope: 'team',
+      min: { seconds: 300, user_name: 'Bianca' },
+      avg_seconds: 1500,
+      max: { seconds: 5100, user_name: 'Paulo' },
+    })
+  })
+
+  it('um usuario: o mais rapido, a media e o mais demorado dele', () => {
+    const r = summarizeFirstContact([rows[1]], true)
+    expect([r.min?.seconds, r.avg_seconds, r.max?.seconds]).toEqual([60, 300, 600])
+  })
+
+  it('sem atendimento no periodo nao inventa numero', () => {
+    expect(summarizeFirstContact([], false)).toMatchObject({ attended: 0, min: null, avg_seconds: null, max: null })
   })
 })

@@ -38,6 +38,18 @@ export function fmtDuration(seconds: number | null | undefined): string {
   return rest ? `${h} h ${rest} min` : `${h} h`
 }
 
+/** Versão curta para número grande: "40 s", "18 min", "1h11", "2 d 3 h". */
+export function fmtShortDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return "—"
+  if (seconds < 60) return `${Math.floor(seconds)} s`
+  const min = Math.round(seconds / 60)
+  if (min < 60) return `${min} min`
+  if (min < 24 * 60) return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`
+  const hours = Math.round(min / 60)
+  const rest = hours % 24
+  return rest ? `${Math.floor(hours / 24)} d ${rest} h` : `${Math.floor(hours / 24)} d`
+}
+
 function parts(iso: string) {
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number)
   return { y, m, d }

@@ -2,12 +2,11 @@ import { BiRepository, BiPeriodParams } from '../repositories/bi-repository.js'
 import { ManagedUserRepository } from '../repositories/managed-user-repository.js'
 import type {
   BiAgendaKind,
+  BiFirstContact,
+  BiFirstContactRow,
   BiJourneyResponse,
   BiOverview,
 } from '../types/index.js'
-
-/** Prazo da cadência: mesma regra do indicador de cadência dos Negócios (8 dias em carteira). */
-export const CADENCE_SLA_DAYS = 8
 
 const AGENDA_DAYS = 7
 
@@ -93,6 +92,36 @@ export function classifyAgendaEvent(title: string | null | undefined): BiAgendaK
   return 'event'
 }
 
+/**
+ * Resumo do SLA de primeiro atendimento.
+ *
+ * Time: minimo e maximo sao os usuarios com a menor e a maior MEDIA (um unico
+ * atendimento demorado nao define ninguem); o medio soma todos os atendimentos
+ * e divide pela quantidade. Filtrado num usuario: o mais rapido, a media e o
+ * mais demorado dele.
+ */
+export function summarizeFirstContact(rows: BiFirstContactRow[], singleUser: boolean): BiFirstContact {
+  const scope = singleUser ? 'user' : 'team'
+  const attended = rows.reduce((sum, r) => sum + r.attended, 0)
+  if (attended === 0) return { attended: 0, scope, min: null, avg_seconds: null, max: null }
+
+  const avg_seconds = rows.reduce((sum, r) => sum + r.total_seconds, 0) / attended
+  if (singleUser) {
+    const [row] = rows
+    return {
+      attended,
+      scope,
+      min: { seconds: row.min_seconds, user_name: row.user_name },
+      avg_seconds,
+      max: { seconds: row.max_seconds, user_name: row.user_name },
+    }
+  }
+  const ranking = rows
+    .map((r) => ({ seconds: r.total_seconds / r.attended, user_name: r.user_name }))
+    .sort((a, b) => a.seconds - b.seconds || a.user_name.localeCompare(b.user_name))
+  return { attended, scope, min: ranking[0], avg_seconds, max: ranking[ranking.length - 1] }
+}
+
 export class BiService {
   constructor(
     private biRepository: BiRepository,
@@ -116,7 +145,7 @@ export class BiService {
       origins,
       previousTotal,
       calls,
-      cadence,
+      firstContactRows,
       secretary,
       agendaRows,
       proposals,
@@ -128,7 +157,7 @@ export class BiService {
       this.biRepository.getOrigins(accountId, period),
       this.biRepository.countNewDeals(accountId, previous),
       this.biRepository.getCalls(accountId, period),
-      this.biRepository.getCadence(accountId, period, CADENCE_SLA_DAYS),
+      this.biRepository.getFirstContact(accountId, period),
       // Secretaria (IA + SDR) é sempre a visão da conta: é o setor, não o corretor.
       this.biRepository.getSecretary(accountId, period),
       this.biRepository.getAgenda(accountId, {
@@ -178,7 +207,7 @@ export class BiService {
         rows: origins,
       },
       calls,
-      cadence: { ...cadence, slaDays: CADENCE_SLA_DAYS },
+      firstContact: summarizeFirstContact(firstContactRows, period.userId !== undefined),
       secretary,
       agenda: { start: agendaStart, end: agendaEnd, counts, items },
       proposals,

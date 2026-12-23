@@ -1,8 +1,9 @@
 import { BaseRepository } from './base-repository.js'
+import { phoneKey } from './conversation-repository.js'
 import type {
   BiAgendaItemRow,
-  BiCadenceRow,
   BiCallTotals,
+  BiFirstContactRow,
   BiFunnelCounts,
   BiJourneyRow,
   BiOriginRow,
@@ -309,79 +310,98 @@ export class BiRepository extends BaseRepository {
   }
 
   /**
-   * SLA de cadência — leads online (client_origin='online_lead') que entraram
-   * no período: quantos dias levaram até o primeiro atendimento RESPONDIDO.
-   * O prazo é o mesmo da regra de cadência do BRM: 8 dias em carteira.
+   * Primeiro atendimento: da chegada do lead de marketing ate o primeiro
+   * contato de alguem da equipe, em tempo corrido (24h), por usuario.
+   *
+   * Chegada = o mais antigo entre: lead recebido (modulo Leads), negocio
+   * criado e primeira mensagem do cliente (ate 7 dias antes do cadastro).
+   * Contato = mensagem ou ligacao enviada pelo WhatsApp do BRM, ou atendimento
+   * registrado a mao no negocio. Conta para quem fez o contato, que pode nao
+   * ser o dono atual do negocio (SDR que transferiu, por exemplo).
+   *
+   * Ficam de fora, por nao terem hora de chegada confiavel: negocio cadastrado
+   * em dia diferente da origin_date e cliente que a equipe ja tinha chamado
+   * antes da chegada.
    */
-  async getCadence(accountId: number, params: BiPeriodParams, slaDays: number): Promise<BiCadenceRow> {
+  async getFirstContact(accountId: number, params: BiPeriodParams): Promise<BiFirstContactRow[]> {
     const client = await this.getClient()
     try {
       await client.query("SET TIMEZONE = 'UTC'")
-      const values: any[] = [accountId, params.from, params.to, params.timezone, slaDays]
-      let userClause = ''
-      if (params.userId) {
-        values.push(params.userId)
-        userClause = ` AND d.user_id = $${values.length}`
-      }
-      // Este bloco já é, por definição, só de leads de marketing. Filtrar por
-      // outra origem o esvazia — e é a resposta certa: não existe lead de
-      // marketing entre os indicados, por exemplo.
-      userClause += clausulaOrigem(params.origin, 'd.client_origin', values)
+      const values: any[] = [accountId, params.from, params.to, params.timezone]
+      const origem = clausulaOrigem(params.origin, 'd.client_origin', values)
+      const usuario = params.userId ? ` AND f.user_id = $${values.push(params.userId)}` : ''
+
       const result = await client.query(
-        `WITH today AS (
-           SELECT timezone($4, now())::date AS today_date
-         ),
-         leads AS (
-           SELECT d.id, d.origin_date, d.status,
-                  ((SELECT today_date FROM today) - d.origin_date) AS days_in_wallet,
-                  (SELECT MIN(timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC')::date)
-                     FROM appointments a
-                    WHERE a.deal_id = d.id AND a.answered) AS first_answer
+        `WITH base AS (
+           SELECT d.id, ${phoneKey('d.client_phone')} AS phone_key,
+                  LEAST(d.created_at, l.received_at) AS registered_at
              FROM deals d
+             LEFT JOIN (
+               SELECT deal_id, MIN(received_at) AS received_at
+                 FROM leads WHERE deal_id IS NOT NULL GROUP BY deal_id
+             ) l ON l.deal_id = d.id
             WHERE d.account_id = $1
               AND d.client_origin = 'online_lead'
-              AND d.origin_date BETWEEN $2::date AND $3::date${userClause}
+              AND d.origin_date BETWEEN $2::date AND $3::date
+              AND (l.received_at IS NOT NULL
+                   OR timezone($4, d.created_at AT TIME ZONE 'UTC')::date = d.origin_date)${origem}
          ),
-         classified AS (
-           SELECT *,
-                  CASE WHEN first_answer IS NULL THEN NULL
-                       ELSE GREATEST(first_answer - origin_date, 0) END AS days_to_answer
-             FROM leads
+         convs AS (
+           SELECT c.id, c.owner_user_id, ${phoneKey('c.contact_phone')} AS phone_key
+             FROM conversations c
+            WHERE c.account_id = $1
          ),
-         overdue AS (
-           SELECT COUNT(*)::int AS n FROM (
-             SELECT d.id
-               FROM deals d
-               LEFT JOIN appointments a ON a.deal_id = d.id
-              WHERE d.account_id = $1
-                AND d.client_origin = 'online_lead'
-                AND d.origin_date IS NOT NULL
-                AND ((SELECT today_date FROM today) - d.origin_date) BETWEEN 0 AND $5${userClause}
-              GROUP BY d.id, d.origin_date
-             HAVING COALESCE(SUM(CASE WHEN a.answered = true  THEN 1 ELSE 0 END), 0) = 0
-                AND COALESCE(SUM(CASE WHEN a.answered = false THEN 1 ELSE 0 END), 0)
-                    < ((SELECT today_date FROM today) - d.origin_date)
-           ) x
+         msgs AS (
+           SELECT b.id AS deal_id, c.owner_user_id AS user_id, m.direction, m.sent_at
+             FROM base b
+             JOIN convs c ON c.phone_key = b.phone_key
+             JOIN messages m ON m.conversation_id = c.id
+            WHERE m.status <> 'failed'
+              AND m.sent_at >= b.registered_at - INTERVAL '7 days'
+         ),
+         arrival AS (
+           SELECT b.id AS deal_id,
+                  LEAST(b.registered_at,
+                        (SELECT MIN(sent_at) FROM msgs
+                          WHERE deal_id = b.id AND direction = 'inbound')) AS arrived_at
+             FROM base b
+         ),
+         contacts AS (
+           SELECT deal_id, user_id, sent_at AS at FROM msgs WHERE direction = 'outbound'
+           UNION ALL
+           SELECT a.deal_id, a.user_id, a.scheduled_datetime
+             FROM appointments a
+             JOIN base b ON b.id = a.deal_id
+            WHERE a.type IN ('chat', 'call', 'in_person', 'visit')
+              AND COALESCE(a.origin, 'manual') <> 'whatsapp'
+              AND a.scheduled_datetime <= CURRENT_TIMESTAMP
+              AND a.scheduled_datetime >= b.registered_at - INTERVAL '7 days'
+         ),
+         first_contact AS (
+           SELECT DISTINCT ON (deal_id) deal_id, user_id, at
+             FROM contacts
+            ORDER BY deal_id, at
+         ),
+         f AS (
+           -- 1 min de folga: atendimento manual e gravado sem os segundos
+           SELECT fc.user_id,
+                  GREATEST(EXTRACT(EPOCH FROM (fc.at - ar.arrived_at)), 0) AS seconds
+             FROM first_contact fc
+             JOIN arrival ar ON ar.deal_id = fc.deal_id
+            WHERE fc.at >= ar.arrived_at - INTERVAL '1 minute'
          )
-         SELECT
-           COUNT(*)::int                                                                   AS total,
-           COUNT(*) FILTER (WHERE days_to_answer IS NOT NULL)::int                         AS answered,
-           COUNT(*) FILTER (WHERE days_to_answer IS NULL AND days_in_wallet <= $5
-                              AND COALESCE(status, '') NOT LIKE 'discarded%')::int         AS in_cadence,
-           COUNT(*) FILTER (WHERE days_to_answer IS NULL AND (days_in_wallet > $5
-                              OR COALESCE(status, '') LIKE 'discarded%'))::int             AS no_return,
-           COUNT(*) FILTER (WHERE days_to_answer BETWEEN 0 AND 2)::int                     AS d0_2,
-           COUNT(*) FILTER (WHERE days_to_answer BETWEEN 3 AND 5)::int                     AS d3_5,
-           COUNT(*) FILTER (WHERE days_to_answer BETWEEN 6 AND $5)::int                    AS d6_sla,
-           COUNT(*) FILTER (WHERE days_to_answer BETWEEN $5 + 1 AND 14)::int               AS dsla_14,
-           COUNT(*) FILTER (WHERE days_to_answer >= 15)::int                               AS d15_plus,
-           ROUND(AVG(days_to_answer)::numeric, 1)                                          AS avg_days,
-           (SELECT n FROM overdue)                                                         AS overdue_now
-           FROM classified`,
+         SELECT u.id AS user_id, u.name AS user_name,
+                COUNT(*)::int           AS attended,
+                SUM(f.seconds)::float8  AS total_seconds,
+                MIN(f.seconds)::float8  AS min_seconds,
+                MAX(f.seconds)::float8  AS max_seconds
+           FROM f
+           JOIN users u ON u.id = f.user_id
+          WHERE TRUE${usuario}
+          GROUP BY u.id, u.name`,
         values
       )
-      const row = result.rows[0]
-      return { ...row, avg_days: row.avg_days === null ? null : Number(row.avg_days) }
+      return result.rows
     } finally {
       this.releaseClient(client)
     }

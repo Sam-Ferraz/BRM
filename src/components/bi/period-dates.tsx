@@ -52,7 +52,7 @@ export function PeriodDates({ from, to, today, onChange, className }: Props) {
         value={draft.from}
         max={draft.to || today}
         onChange={(e) => change({ ...draft, from: e.target.value })}
-        className="bi-date bi-date-plain h-8 min-w-0 flex-1 bg-transparent outline-none sm:w-[124px] sm:flex-none"
+        className="bi-date bi-date-plain h-8 min-w-0 flex-1 bg-transparent outline-none sm:w-[104px] sm:flex-none"
       />
       <span className="text-muted-foreground">até</span>
       <input
@@ -62,7 +62,7 @@ export function PeriodDates({ from, to, today, onChange, className }: Props) {
         min={draft.from}
         max={today}
         onChange={(e) => change({ ...draft, to: e.target.value })}
-        className="bi-date h-8 min-w-0 flex-1 bg-transparent outline-none sm:w-[124px] sm:flex-none"
+        className="bi-date h-8 min-w-0 flex-1 bg-transparent outline-none sm:w-[104px] sm:flex-none"
       />
     </div>
   )

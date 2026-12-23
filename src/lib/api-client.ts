@@ -284,19 +284,13 @@ export interface BiOverview {
     missed: number
     answered_minutes: number
   }
-  cadence: {
-    total: number
-    answered: number
-    in_cadence: number
-    no_return: number
-    d0_2: number
-    d3_5: number
-    d6_sla: number
-    dsla_14: number
-    d15_plus: number
-    avg_days: number | null
-    overdue_now: number
-    slaDays: number
+  firstContact: {
+    attended: number
+    /** 'team' = compara usuários; 'user' = filtrado num usuário só. */
+    scope: 'team' | 'user'
+    min: { seconds: number; user_name: string } | null
+    avg_seconds: number | null
+    max: { seconds: number; user_name: string } | null
   }
   secretary: {
     ai_enabled: boolean

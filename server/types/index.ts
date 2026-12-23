@@ -727,18 +727,28 @@ export interface BiOriginRow {
   sold: number
 }
 
-export interface BiCadenceRow {
-  total: number
-  answered: number
-  in_cadence: number
-  no_return: number
-  d0_2: number
-  d3_5: number
-  d6_sla: number
-  dsla_14: number
-  d15_plus: number
-  avg_days: number | null
-  overdue_now: number
+/** Primeiro atendimento por usuario (tempos em segundos). */
+export interface BiFirstContactRow {
+  user_id: number
+  user_name: string
+  attended: number
+  total_seconds: number
+  min_seconds: number
+  max_seconds: number
+}
+
+export interface BiFirstContactMetric {
+  seconds: number
+  user_name: string
+}
+
+export interface BiFirstContact {
+  attended: number
+  /** 'team' = compara usuarios; 'user' = filtrado num usuario so. */
+  scope: 'team' | 'user'
+  min: BiFirstContactMetric | null
+  avg_seconds: number | null
+  max: BiFirstContactMetric | null
 }
 
 export interface BiSecretaryRow {
@@ -836,7 +846,7 @@ export interface BiOverview {
   }
   origins: { total: number; previousTotal: number; rows: BiOriginRow[] }
   calls: BiCallTotals
-  cadence: BiCadenceRow & { slaDays: number }
+  firstContact: BiFirstContact
   /** Sempre a visão da conta inteira (setor de secretaria), mesmo com filtro de corretor. */
   secretary: BiSecretaryRow
   agenda: {

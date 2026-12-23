@@ -14,7 +14,7 @@ import { PeriodDates } from "@/components/bi/period-dates"
 import { FunnelCard } from "@/components/bi/funnel-card"
 import { WorkCard } from "@/components/bi/work-card"
 import { OriginsCard } from "@/components/bi/origins-card"
-import { CadenceCard } from "@/components/bi/cadence-card"
+import { FirstContactCard } from "@/components/bi/first-contact-card"
 import { CallsCard } from "@/components/bi/calls-card"
 import { SecretaryCard } from "@/components/bi/secretary-card"
 import { ProposalsCard, VisitsCard } from "@/components/bi/recent-tables"
@@ -23,7 +23,7 @@ import { JourneyPanel } from "@/components/bi/journey-panel"
 
 /**
  * Painel de Gestão (BI) — uma página só, para o gestor acompanhar o comercial:
- * funil, trabalhos × meta, origem dos novos clientes, SLA de cadência,
+ * funil, trabalhos × meta, origem dos novos clientes, SLA de primeiro atendimento,
  * secretaria (IA + SDR), propostas, visitas, agenda da semana e a jornada dos
  * clientes numa janela flutuante. Todos os blocos seguem o mesmo filtro de
  * período e corretor (o backend aplica resolveUserScope).
@@ -127,8 +127,8 @@ export default function AnalyticsPage() {
             />
             {/* No celular: origens e corretores lado a lado, com a mesma largura */}
             <div className="flex w-full items-center gap-2 sm:w-auto sm:flex-row-reverse sm:gap-4">
-              <OriginFilter value={selectedOrigin} onChange={setSelectedOrigin} className="h-9 min-w-0 flex-1 sm:w-[190px] sm:flex-none" />
-              <UserFilter value={selectedUser} onChange={setSelectedUser} className="h-9 min-w-0 flex-1 sm:w-[210px] sm:flex-none" />
+              <OriginFilter value={selectedOrigin} onChange={setSelectedOrigin} className="h-9 min-w-0 flex-1 px-2 sm:w-[190px] sm:flex-none sm:px-3 [&>svg:first-child]:mr-1" />
+              <UserFilter value={selectedUser} onChange={setSelectedUser} className="h-9 min-w-0 flex-1 px-2 sm:w-[210px] sm:flex-none sm:px-3 [&>svg:first-child]:mr-1" />
             </div>
 
             <Button
@@ -172,7 +172,7 @@ export default function AnalyticsPage() {
               <div className="flex flex-wrap items-stretch gap-3.5">
                 <div className="grid min-w-0 flex-[999_1_640px] gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(250px, 100%), 1fr))" }}>
                   <OriginsCard origins={data.origins} />
-                  <CadenceCard cadence={data.cadence} />
+                  <FirstContactCard firstContact={data.firstContact} />
                   <CallsCard calls={data.calls} />
                   <SecretaryCard secretary={data.secretary} filteredByUser={query.userId !== undefined} />
                 </div>

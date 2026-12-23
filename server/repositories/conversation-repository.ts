@@ -6,7 +6,7 @@ import { Conversation, ConversationWithDetails } from '../types/index.js'
  * 13 e 12 digitos darem a mesma chave). NULL quando vazio. Comparar chaves
  * prontas deixa o banco casar por hash — par a par levava segundos.
  */
-const phoneKey = (column: string): string => {
+export const phoneKey = (column: string): string => {
   const digits = `REGEXP_REPLACE(${column}, '[^0-9]', '', 'g')`
   return `NULLIF(REGEXP_REPLACE(${digits}, '^(55[0-9]{2})9([0-9]{8})$', '\\1\\2'), '')`
 }
