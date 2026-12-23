@@ -27,6 +27,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { useAccount } from "@/hooks/use-account"
 import { useToast } from "@/hooks/use-toast"
 import { api, type Deal, type DashboardStats } from "@/lib/api-client"
+import { NewRecordMenu } from "@/components/new-record-menu"
 import { DealEditor } from "@/components/deal-editor"
 import { DealCodeBadge } from "@/components/deal-code-badge"
 import { DealLabelsInline } from "@/components/deal-labels-inline"
@@ -36,10 +37,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
-  DropdownMenuPortal,
 } from "@/components/ui/dropdown-menu"
 import {
   Select,
@@ -580,88 +577,8 @@ export default function HomePage() {
       {/* FAB flutuante do "+" no canto inferior direito. bottom-24 fica
           acima da bottom nav (~72px + margem). Aparece apenas na home. */}
       <div className="fixed bottom-32 right-6 z-30">
-        <NewRecordMenu floating />
+        <NewRecordMenu />
       </div>
     </div>
-  )
-}
-
-/**
- * NewRecordMenu — botão circular com "+" que abre um menu com atalhos
- * pra criação rápida de Negócio, Imóvel ou Cliente. Cor da marca
- * (#0c343d) preenchida, texto #f3f3f3.
- *
- * Cada opção redireciona pra página do módulo com querystring `?new=true`
- * que as páginas de listagem já sabem interpretar pra abrir o dialog de
- * novo registro.
- */
-function NewRecordMenu({ floating }: { floating?: boolean }) {
-  const navigate = useNavigate()
-  const size = floating ? "w-12 h-12" : "w-6 h-6"
-  const iconSize = floating ? 22 : 14
-  const shadow = floating
-    ? "shadow-[0_6px_16px_rgba(12,52,61,0.35),0_2px_6px_rgba(12,52,61,0.2)] hover:shadow-[0_8px_20px_rgba(12,52,61,0.4),0_3px_8px_rgba(12,52,61,0.25)] hover:-translate-y-0.5 transition-all"
-    : ""
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          title="Novo cadastro"
-          className={`${size} rounded-full flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${shadow}`}
-          style={{ backgroundColor: "#0c343d", color: "#f3f3f3" }}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width={iconSize}
-            height={iconSize}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onClick={() => navigate("/deals?new=true")}>
-          <Briefcase className="w-4 h-4 mr-2" />
-          Novo negócio
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate("/products?new=true")}>
-          <Package className="w-4 h-4 mr-2" />
-          Novo imóvel
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate("/clients?new=true")}>
-          <Users className="w-4 h-4 mr-2" />
-          Novo cliente
-        </DropdownMenuItem>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <HeadphonesIcon className="w-4 h-4 mr-2" />
-            Registrar
-          </DropdownMenuSubTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuSubContent className="w-44">
-              <DropdownMenuItem onClick={() => navigate("/appointments?new=true&type=schedule")}>
-                <CalendarDays className="w-4 h-4 mr-2" />
-                Agendamento
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate("/appointments?new=true&type=visit")}>
-                <Key className="w-4 h-4 mr-2" />
-                Visita
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate("/proposals?new=true")}>
-                <FileSignature className="w-4 h-4 mr-2" />
-                Proposta
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuPortal>
-        </DropdownMenuSub>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }

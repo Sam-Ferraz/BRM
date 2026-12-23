@@ -89,7 +89,7 @@ export function PipelineSwitcher({ pipelines, activePipelineId, onChange, onUpda
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="w-[140px] justify-between h-9">
+        <Button variant="outline" className="w-[104px] sm:w-[140px] justify-between h-9">
           <span className="truncate font-medium text-sm">Funis</span>
           <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
         </Button>

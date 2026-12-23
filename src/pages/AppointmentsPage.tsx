@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { TableScrollBar } from "@/components/table-scroll-bar"
+import { NewRecordMenu } from "@/components/new-record-menu"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -420,10 +421,14 @@ export default function AppointmentsPage() {
           setIsFormOpen(true)
         }}
         aria-label="Gravar atendimento por áudio"
-        className="fixed bottom-6 right-6 z-40 h-14 w-14 rounded-full bg-red-600 text-white shadow-lg hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 flex items-center justify-center transition-colors sm:h-16 sm:w-16"
+        className="fixed bottom-48 right-5 z-30 h-14 w-14 rounded-full bg-red-600 text-white shadow-lg hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 flex items-center justify-center transition-colors sm:right-4 sm:h-16 sm:w-16"
       >
         <Mic className="w-6 h-6 sm:w-7 sm:h-7" />
       </button>
+
+      <div className="fixed bottom-32 right-6 z-30">
+        <NewRecordMenu />
+      </div>
     </div>
   )
 }

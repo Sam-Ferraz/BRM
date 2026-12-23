@@ -23,6 +23,7 @@ import {
 import { ArrowLeft, Plus, Pencil, Trash2, Search, Briefcase, List, LayoutGrid, ArrowUpDown, Tags, X, Check, Columns3 } from "lucide-react"
 import { api, type Deal, type LeadWithDetails, type DealLabel, type Pipeline } from "@/lib/api-client"
 import { NewPipelineWizard } from "@/components/new-pipeline-wizard"
+import { NewRecordMenu } from "@/components/new-record-menu"
 import { PipelineSwitcher } from "@/components/pipeline-switcher"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { DealForm } from "@/components/forms/deal-form"
@@ -352,14 +353,14 @@ export default function DealsPage() {
     <div className="min-h-screen bg-background">
       <header className="bg-card shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+          <div className="flex items-center gap-3 sm:justify-between h-16">
             <Button variant="outline" size="sm" asChild>
               <Link to="/dashboard">
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 {t('backButton')}
               </Link>
             </Button>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3 sm:gap-2">
               {/* Seletor de funil ativo com editar/excluir inline por item
                   (mesmo padrao do Popover de etiquetas). So aparece no modo
                   kanban — fora dele a selecao de funil nao tem efeito visual. */}
@@ -384,7 +385,8 @@ export default function DealsPage() {
                   }}
                 />
               )}
-              <Button size="sm" onClick={() => setIsFormOpen(true)}>
+              {/* No celular, quem cria negocio e o botao "+" flutuante */}
+              <Button size="sm" className="hidden sm:inline-flex" onClick={() => setIsFormOpen(true)}>
                 <Plus className="w-4 h-4 mr-2" />
                 {t('newDeal')}
               </Button>
@@ -880,6 +882,10 @@ export default function DealsPage() {
         onSubmit={editingDeal ? handleUpdate : handleCreate}
         loading={formLoading}
       />
+
+      <div className="fixed bottom-32 right-6 z-30">
+        <NewRecordMenu />
+      </div>
     </div>
   )
 }
