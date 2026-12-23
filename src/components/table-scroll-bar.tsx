@@ -2,23 +2,23 @@ import { useEffect, useRef, useState } from "react"
 import type { PointerEvent } from "react"
 
 /**
- * TableScrollBar — barra de percurso logo abaixo dos titulos de uma <Table>,
- * no mesmo visual da barra do quadro de Negocios (KanbanScrollCursor).
+ * TableScrollBar — barra de percurso logo acima de uma <Table>, no mesmo
+ * visual da barra do quadro de Negocios (KanbanScrollCursor).
  *
- * Uso: ultima linha dentro do <TableHeader>. O container rolavel e a div que o
- * componente Table ja cria em volta da <table>. So aparece quando a tabela e
- * mais larga que a tela. Usa pointer events, entao funciona com mouse e toque.
+ * Uso: imediatamente antes da <Table> (irma direta). O container rolavel e a
+ * div que o componente Table ja cria em volta da <table>. So aparece quando a
+ * tabela e mais larga que a tela. Usa pointer events, entao funciona com mouse e toque.
  */
-export function TableScrollBar({ colSpan }: { colSpan: number }) {
-  const rowRef = useRef<HTMLTableRowElement | null>(null)
+export function TableScrollBar() {
+  const barRef = useRef<HTMLDivElement | null>(null)
   const grabOffsetRef = useRef<number | null>(null)
   const [metrics, setMetrics] = useState({ width: 0, thumb: 0, left: 0, needsBar: false })
 
-  const getScroller = () => rowRef.current?.closest("table")?.parentElement ?? null
+  const getScroller = () => barRef.current?.nextElementSibling ?? null
 
   useEffect(() => {
     const el = getScroller()
-    const table = rowRef.current?.closest("table")
+    const table = el?.querySelector("table")
     if (!el || !table) return
     const update = () => {
       const total = el.scrollWidth
@@ -67,25 +67,22 @@ export function TableScrollBar({ colSpan }: { colSpan: number }) {
   }
 
   return (
-    <tr ref={rowRef} aria-hidden="true" className={metrics.needsBar ? "" : "hidden"}>
-      <td colSpan={colSpan} className="p-0">
-        {/* py-2 aumenta a area de toque sem engrossar a barra */}
+    // py-2 aumenta a area de toque sem engrossar a barra
+    <div
+      ref={barRef}
+      aria-hidden="true"
+      onPointerDown={handlePointerDown}
+      onPointerMove={scrollToPointer}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      className={`py-2 cursor-pointer touch-none ${metrics.needsBar ? "" : "hidden"}`}
+    >
+      <div className="relative h-2 rounded-full bg-muted/50">
         <div
-          onPointerDown={handlePointerDown}
-          onPointerMove={scrollToPointer}
-          onPointerUp={handlePointerEnd}
-          onPointerCancel={handlePointerEnd}
-          className="sticky left-0 py-2 cursor-pointer touch-none"
-          style={{ width: metrics.width }}
-        >
-          <div className="relative h-2 rounded-full bg-muted/50">
-            <div
-              className="absolute top-0 h-full rounded-full bg-foreground/40"
-              style={{ width: metrics.thumb, left: metrics.left }}
-            />
-          </div>
-        </div>
-      </td>
-    </tr>
+          className="absolute top-0 h-full rounded-full bg-foreground/40"
+          style={{ width: metrics.thumb, left: metrics.left, transition: "none" }}
+        />
+      </div>
+    </div>
   )
 }

@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { TableScrollBar } from "@/components/table-scroll-bar"
 import { ArrowLeft, Plus, Pencil, Trash2, Search, Image, Package, Eye, EyeOff } from "lucide-react"
 import { api, type Product } from "@/lib/api-client"
 import { ProductForm } from "@/components/forms/product-form"
@@ -241,158 +242,161 @@ export default function ProductsPage() {
             {loading ? (
               <div className="text-center py-8">{t('loadingProducts')}</div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[90px]">Código</TableHead>
-                    <TableHead>{t('image')}</TableHead>
-                    <TableHead
-                      className="cursor-pointer"
-                      onClick={() => handleSort("name")}
-                    >
-                      {t('name')} {sortBy === "name" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("price")}
-                    >
-                      {t('price')} {sortBy === "price" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("type")}
-                    >
-                      {t('propertyType')} {sortBy === "type" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("category")}
-                    >
-                      {t('propertyCategory')} {sortBy === "category" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead className="text-right">{t('actions')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {products.map((product) => (
-                    <TableRow
-                      key={product.id}
-                      className="cursor-pointer hover:bg-muted/50"
-                      onClick={() => {
-                        setEditingProduct(product)
-                        setIsFormOpen(true)
-                      }}
-                    >
-                      <TableCell>
-                        <PropertyCodeBadge id={product.id} />
-                      </TableCell>
-                      <TableCell className="w-16">
-                        <div 
-                          className="w-12 h-12 rounded-lg border cursor-pointer hover:opacity-80 transition-opacity overflow-hidden bg-muted flex items-center justify-center"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setEditingProduct(product)
-                            setIsFormOpen(true)
-                          }}
-                        >
-                          {product.has_thumbnail ? (
-                            <img
-                              src={api.products.getThumbnailUrl(product.id, product.updated_at)}
-                              alt={product.name}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement
-                                target.style.display = 'none'
-                                // Show fallback icon
-                                const parent = target.parentElement
-                                if (parent && !parent.querySelector('.fallback-icon')) {
-                                  const icon = document.createElement('div')
-                                  icon.className = 'fallback-icon'
-                                  icon.innerHTML = '<svg class="w-6 h-6 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m4 16 4.586-4.586a2 2 0 0 1 2.828 0L16 16m-2-2 1.586-1.586a2 2 0 0 1 2.828 0L20 14m-6-6h.01M6 20h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z"></path></svg>'
-                                  parent.appendChild(icon)
-                                }
-                              }}
-                              onLoad={(e) => {
-                                // Remove fallback icon if image loads successfully
-                                const target = e.target as HTMLImageElement
-                                const parent = target.parentElement
-                                const fallback = parent?.querySelector('.fallback-icon')
-                                if (fallback) {
-                                  fallback.remove()
-                                }
-                              }}
-                            />
-                          ) : (
-                            <svg className="w-6 h-6 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m4 16 4.586-4.586a2 2 0 0 1 2.828 0L16 16m-2-2 1.586-1.586a2 2 0 0 1 2.828 0L20 14m-6-6h.01M6 20h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />
-                            </svg>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-medium">{product.name}</TableCell>
-                      <TableCell>
-                        {product.price ? 
-                          new Intl.NumberFormat('pt-BR', {
-                            style: 'currency',
-                            currency: 'BRL'
-                      }).format(product.price) 
-                      : '-'
-                    }
-                  </TableCell>
-                  <TableCell>{getTypeLabel(product.type)}</TableCell>
-                  <TableCell>{getCategoryLabel(product.category)}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
+              <>
+                <TableScrollBar />
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[90px]">Código</TableHead>
+                      <TableHead>{t('image')}</TableHead>
+                      <TableHead
+                        className="cursor-pointer"
+                        onClick={() => handleSort("name")}
+                      >
+                        {t('name')} {sortBy === "name" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("price")}
+                      >
+                        {t('price')} {sortBy === "price" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("type")}
+                      >
+                        {t('propertyType')} {sortBy === "type" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("category")}
+                      >
+                        {t('propertyCategory')} {sortBy === "category" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead className="text-right">{t('actions')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {products.map((product) => (
+                      <TableRow
+                        key={product.id}
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => {
+                          setEditingProduct(product)
+                          setIsFormOpen(true)
+                        }}
+                      >
+                        <TableCell>
+                          <PropertyCodeBadge id={product.id} />
+                        </TableCell>
+                        <TableCell className="w-16">
+                          <div 
+                            className="w-12 h-12 rounded-lg border cursor-pointer hover:opacity-80 transition-opacity overflow-hidden bg-muted flex items-center justify-center"
                             onClick={(e) => {
                               e.stopPropagation()
                               setEditingProduct(product)
                               setIsFormOpen(true)
                             }}
-                            title={t('edit')}
                           >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          {/* Visibilidade na Vitrine — toggle direto */}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleToggleAvailability(product)
-                            }}
-                            className={product.available_for_sale === false ? 'text-slate-400' : 'text-emerald-600 hover:text-emerald-700'}
-                            title={product.available_for_sale === false ? t('showInShowcase') : t('hideFromShowcase')}
-                          >
-                            {product.available_for_sale === false ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDelete(product.id)
-                            }}
-                            className="text-red-600 hover:text-red-700"
-                            title={t('delete')}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {products.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                        {t('noProductsFound')}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                            {product.has_thumbnail ? (
+                              <img
+                                src={api.products.getThumbnailUrl(product.id, product.updated_at)}
+                                alt={product.name}
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  const target = e.target as HTMLImageElement
+                                  target.style.display = 'none'
+                                  // Show fallback icon
+                                  const parent = target.parentElement
+                                  if (parent && !parent.querySelector('.fallback-icon')) {
+                                    const icon = document.createElement('div')
+                                    icon.className = 'fallback-icon'
+                                    icon.innerHTML = '<svg class="w-6 h-6 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m4 16 4.586-4.586a2 2 0 0 1 2.828 0L16 16m-2-2 1.586-1.586a2 2 0 0 1 2.828 0L20 14m-6-6h.01M6 20h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z"></path></svg>'
+                                    parent.appendChild(icon)
+                                  }
+                                }}
+                                onLoad={(e) => {
+                                  // Remove fallback icon if image loads successfully
+                                  const target = e.target as HTMLImageElement
+                                  const parent = target.parentElement
+                                  const fallback = parent?.querySelector('.fallback-icon')
+                                  if (fallback) {
+                                    fallback.remove()
+                                  }
+                                }}
+                              />
+                            ) : (
+                              <svg className="w-6 h-6 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m4 16 4.586-4.586a2 2 0 0 1 2.828 0L16 16m-2-2 1.586-1.586a2 2 0 0 1 2.828 0L20 14m-6-6h.01M6 20h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />
+                              </svg>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-medium">{product.name}</TableCell>
+                        <TableCell>
+                          {product.price ? 
+                            new Intl.NumberFormat('pt-BR', {
+                              style: 'currency',
+                              currency: 'BRL'
+                        }).format(product.price) 
+                        : '-'
+                      }
+                    </TableCell>
+                    <TableCell>{getTypeLabel(product.type)}</TableCell>
+                    <TableCell>{getCategoryLabel(product.category)}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setEditingProduct(product)
+                                setIsFormOpen(true)
+                              }}
+                              title={t('edit')}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                            {/* Visibilidade na Vitrine — toggle direto */}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleToggleAvailability(product)
+                              }}
+                              className={product.available_for_sale === false ? 'text-slate-400' : 'text-emerald-600 hover:text-emerald-700'}
+                              title={product.available_for_sale === false ? t('showInShowcase') : t('hideFromShowcase')}
+                            >
+                              {product.available_for_sale === false ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDelete(product.id)
+                              }}
+                              className="text-red-600 hover:text-red-700"
+                              title={t('delete')}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {products.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          {t('noProductsFound')}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </>
             )}
           </CardContent>
         </Card>

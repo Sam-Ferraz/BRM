@@ -273,122 +273,124 @@ export default function AppointmentsPage() {
             {loading ? (
               <div className="text-center py-8">{t('loadingServices')}</div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("client")}
-                    >
-                      {t('client')} {sortBy === "client" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead>{t('type')}</TableHead>
-                    <TableHead>{t('product')}</TableHead>
-                    <TableHead>{t('answeredStatus')}</TableHead>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("scheduled_datetime")}
-                    >
-                      {t('dateTime')} {sortBy === "scheduled_datetime" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead>{t('description')}</TableHead>
-                    <TableHead className="text-right">{t('actions')}</TableHead>
-                  </TableRow>
-                  <TableScrollBar colSpan={7} />
-                </TableHeader>
-                <TableBody>
-                  {appointments.map((appointment) => (
-                    <TableRow 
-                      key={appointment.id}
-                      className="cursor-pointer hover:bg-muted/50"
-                      onClick={() => {
-                        setEditingAppointment(appointment)
-                        setIsFormOpen(true)
-                      }}
-                    >
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          {appointment.client}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={getTipoBadgeVariant(appointment.type)}>
-                          {getAppointmentTypeTranslation(appointment.type)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {appointment.property_name ? (
-                          <span className="text-sm text-muted-foreground truncate max-w-32 block">
-                            {appointment.property_name}
-                          </span>
-                        ) : (
-                          "-"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge 
-                          variant={appointment.answered ? "default" : "destructive"}
-                          className={appointment.answered ? "bg-green-600 hover:bg-green-700" : ""}
-                        >
-                          {appointment.answered ? t('answered') : t('notAnswered')}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-muted-foreground" />
-                          <ReactiveDateTime 
-                            value={appointment.scheduled_datetime}
-                            type="datetime"
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {appointment.description ? (
-                          <span className="text-sm text-muted-foreground truncate max-w-32 block">
-                            {appointment.description}
-                          </span>
-                        ) : (
-                          "-"
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setEditingAppointment(appointment)
-                              setIsFormOpen(true)
-                            }}
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDelete(appointment.id)
-                            }}
-                            className="text-red-600 hover:text-red-700"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {appointments.length === 0 && (
+              <>
+                <TableScrollBar />
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                        {t('noServicesFound')}
-                      </TableCell>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("client")}
+                      >
+                        {t('client')} {sortBy === "client" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead>{t('type')}</TableHead>
+                      <TableHead>{t('product')}</TableHead>
+                      <TableHead>{t('answeredStatus')}</TableHead>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("scheduled_datetime")}
+                      >
+                        {t('dateTime')} {sortBy === "scheduled_datetime" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead>{t('description')}</TableHead>
+                      <TableHead className="text-right">{t('actions')}</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {appointments.map((appointment) => (
+                      <TableRow 
+                        key={appointment.id}
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => {
+                          setEditingAppointment(appointment)
+                          setIsFormOpen(true)
+                        }}
+                      >
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-muted-foreground" />
+                            {appointment.client}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={getTipoBadgeVariant(appointment.type)}>
+                            {getAppointmentTypeTranslation(appointment.type)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {appointment.property_name ? (
+                            <span className="text-sm text-muted-foreground truncate max-w-32 block">
+                              {appointment.property_name}
+                            </span>
+                          ) : (
+                            "-"
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge 
+                            variant={appointment.answered ? "default" : "destructive"}
+                            className={appointment.answered ? "bg-green-600 hover:bg-green-700" : ""}
+                          >
+                            {appointment.answered ? t('answered') : t('notAnswered')}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Clock className="h-4 w-4 text-muted-foreground" />
+                            <ReactiveDateTime 
+                              value={appointment.scheduled_datetime}
+                              type="datetime"
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {appointment.description ? (
+                            <span className="text-sm text-muted-foreground truncate max-w-32 block">
+                              {appointment.description}
+                            </span>
+                          ) : (
+                            "-"
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setEditingAppointment(appointment)
+                                setIsFormOpen(true)
+                              }}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDelete(appointment.id)
+                              }}
+                              className="text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {appointments.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          {t('noServicesFound')}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </>
             )}
           </CardContent>
         </Card>

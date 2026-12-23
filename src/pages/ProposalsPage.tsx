@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { TableScrollBar } from "@/components/table-scroll-bar"
 import { ArrowLeft, Plus, Pencil, Trash2, Search, FileSignature } from "lucide-react"
 import { api, type Proposal, type ProposalWithDetails, type ProposalStatus } from "@/lib/api-client"
 import { ProposalForm } from "@/components/forms/proposal-form"
@@ -251,89 +252,92 @@ export default function ProposalsPage() {
             {loading ? (
               <div className="text-center py-8">{t("loadingProposals")}</div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort("client")}>
-                      {t("client")} {sortBy === "client" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort("property_name")}>
-                      {t("property")} {sortBy === "property_name" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort("proposal_value")}>
-                      {t("proposalValue")} {sortBy === "proposal_value" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort("proposal_date")}>
-                      {t("proposalDate")} {sortBy === "proposal_date" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort("validity_date")}>
-                      {t("validityDate")} {sortBy === "validity_date" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => handleSort("status")}>
-                      {t("status")} {sortBy === "status" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead className="text-right">{t("actions")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {proposals.map((proposal) => (
-                    <TableRow
-                      key={proposal.id}
-                      className="cursor-pointer hover:bg-muted/50"
-                      onClick={() => {
-                        setEditingProposal(proposal)
-                        setIsFormOpen(true)
-                      }}
-                    >
-                      <TableCell className="font-medium">{proposal.deal_client || "-"}</TableCell>
-                      <TableCell>{proposal.deal_property_name || "-"}</TableCell>
-                      <TableCell className="font-mono">{formatCurrency(proposal.proposal_value)}</TableCell>
-                      <TableCell>{formatDate(proposal.proposal_date)}</TableCell>
-                      <TableCell>
-                        {proposal.validity_date ? formatDate(proposal.validity_date) : "-"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={STATUS_VARIANTS[proposal.status]}>
-                          {t(`proposalStatus_${proposal.status}`)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setEditingProposal(proposal)
-                              setIsFormOpen(true)
-                            }}
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDelete(proposal.id)
-                            }}
-                            className="text-red-600 hover:text-red-700"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {proposals.length === 0 && (
+              <>
+                <TableScrollBar />
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                        {t("noProposalsFound")}
-                      </TableCell>
+                      <TableHead className="cursor-pointer" onClick={() => handleSort("client")}>
+                        {t("client")} {sortBy === "client" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead className="cursor-pointer" onClick={() => handleSort("property_name")}>
+                        {t("property")} {sortBy === "property_name" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead className="cursor-pointer" onClick={() => handleSort("proposal_value")}>
+                        {t("proposalValue")} {sortBy === "proposal_value" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead className="cursor-pointer" onClick={() => handleSort("proposal_date")}>
+                        {t("proposalDate")} {sortBy === "proposal_date" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead className="cursor-pointer" onClick={() => handleSort("validity_date")}>
+                        {t("validityDate")} {sortBy === "validity_date" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead className="cursor-pointer" onClick={() => handleSort("status")}>
+                        {t("status")} {sortBy === "status" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead className="text-right">{t("actions")}</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {proposals.map((proposal) => (
+                      <TableRow
+                        key={proposal.id}
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => {
+                          setEditingProposal(proposal)
+                          setIsFormOpen(true)
+                        }}
+                      >
+                        <TableCell className="font-medium">{proposal.deal_client || "-"}</TableCell>
+                        <TableCell>{proposal.deal_property_name || "-"}</TableCell>
+                        <TableCell className="font-mono">{formatCurrency(proposal.proposal_value)}</TableCell>
+                        <TableCell>{formatDate(proposal.proposal_date)}</TableCell>
+                        <TableCell>
+                          {proposal.validity_date ? formatDate(proposal.validity_date) : "-"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={STATUS_VARIANTS[proposal.status]}>
+                            {t(`proposalStatus_${proposal.status}`)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setEditingProposal(proposal)
+                                setIsFormOpen(true)
+                              }}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDelete(proposal.id)
+                              }}
+                              className="text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {proposals.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          {t("noProposalsFound")}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </>
             )}
           </CardContent>
         </Card>

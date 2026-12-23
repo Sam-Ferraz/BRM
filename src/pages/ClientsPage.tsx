@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { TableScrollBar } from "@/components/table-scroll-bar"
 import { ArrowLeft, Plus, Pencil, Trash2, Search, Mail, Phone, MapPin, Building, Users } from "lucide-react"
 import { api, type Client } from "@/lib/api-client"
 import { ClientForm } from "@/components/forms/client-form"
@@ -189,116 +190,119 @@ export default function ClientsPage() {
             {loading ? (
               <div className="text-center py-8">{t('loadingClients')}</div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("name")}
-                    >
-                      {t('name')} {sortBy === "name" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("email")}
-                    >
-                      {t('email')} {sortBy === "email" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("phone")}
-                    >
-                      {t('phone')} {sortBy === "phone" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer" 
-                      onClick={() => handleSort("city")}
-                    >
-                      {t('city')} {sortBy === "city" && (sortOrder === "asc" ? "↑" : "↓")}
-                    </TableHead>
-                    <TableHead>{t('origin')}</TableHead>
-                    <TableHead className="text-right">{t('actions')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {clients.map((client) => (
-                    <TableRow 
-                      key={client.id}
-                      className="cursor-pointer hover:bg-muted/50"
-                      onClick={() => {
-                        setEditingClient(client)
-                        setIsFormOpen(true)
-                      }}
-                    >
-                      <TableCell className="font-medium">{client.name}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Mail className="h-4 w-4 text-muted-foreground" />
-                          {client.email}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Phone className="h-4 w-4 text-muted-foreground" />
-                          {client.phone}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <MapPin className="h-4 w-4 text-muted-foreground" />
-                          {client.city}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {client.origin ? (
-                          <Badge variant="secondary">
-                            {t(client.origin === 'online_lead' ? 'onlineLead' : 
-                              client.origin === 'own_portfolio' ? 'ownPortfolio' : 
-                              client.origin === 'duty_shift' ? 'dutyShift' : 
-                              client.origin === 'referral' ? 'referral' : 
-                              'streetClient')}
-                          </Badge>
-                        ) : (
-                          "-"
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setEditingClient(client)
-                              setIsFormOpen(true)
-                            }}
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDelete(client.id)
-                            }}
-                            className="text-red-600 hover:text-red-700"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {clients.length === 0 && (
+              <>
+                <TableScrollBar />
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                        {t('noClientsFound')}
-                      </TableCell>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("name")}
+                      >
+                        {t('name')} {sortBy === "name" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("email")}
+                      >
+                        {t('email')} {sortBy === "email" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("phone")}
+                      >
+                        {t('phone')} {sortBy === "phone" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer" 
+                        onClick={() => handleSort("city")}
+                      >
+                        {t('city')} {sortBy === "city" && (sortOrder === "asc" ? "↑" : "↓")}
+                      </TableHead>
+                      <TableHead>{t('origin')}</TableHead>
+                      <TableHead className="text-right">{t('actions')}</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {clients.map((client) => (
+                      <TableRow 
+                        key={client.id}
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => {
+                          setEditingClient(client)
+                          setIsFormOpen(true)
+                        }}
+                      >
+                        <TableCell className="font-medium">{client.name}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Mail className="h-4 w-4 text-muted-foreground" />
+                            {client.email}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Phone className="h-4 w-4 text-muted-foreground" />
+                            {client.phone}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <MapPin className="h-4 w-4 text-muted-foreground" />
+                            {client.city}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {client.origin ? (
+                            <Badge variant="secondary">
+                              {t(client.origin === 'online_lead' ? 'onlineLead' : 
+                                client.origin === 'own_portfolio' ? 'ownPortfolio' : 
+                                client.origin === 'duty_shift' ? 'dutyShift' : 
+                                client.origin === 'referral' ? 'referral' : 
+                                'streetClient')}
+                            </Badge>
+                          ) : (
+                            "-"
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setEditingClient(client)
+                                setIsFormOpen(true)
+                              }}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDelete(client.id)
+                              }}
+                              className="text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {clients.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                          {t('noClientsFound')}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </>
             )}
           </CardContent>
         </Card>
