@@ -1,0 +1,178 @@
+name: Status de Deploy
+
+# Mantém UMA Issue fixada sempre atualizada respondendo a pergunta que a aba
+# Actions não responde: "tem coisa em QA que ainda não foi pra produção?"
+#
+# Por que Issue e não README: atualizar o README exigiria um commit a cada
+# push, e commit na trunk dispara o deploy de staging — viraria um laço de
+# deploys. Issue não gera commit nenhum.
+#
+# A Issue precisa ser FIXADA uma única vez, na mão (abrir a Issue → menu
+# lateral → "Pin issue"). Depois disso ela continua fixada para sempre: este
+# workflow só edita título e corpo, nunca fecha nem recria.
+#
+# Roda:
+#   • a cada push na trunk        → "subiu coisa nova em QA"
+#   • quando o deploy de prod acaba → "prod alcançou a trunk"
+#   • manualmente, se precisar reconciliar
+
+on:
+  push:
+    branches: [trunk]
+  workflow_run:
+    workflows: ['Deploy to Production']
+    types: [completed]
+  workflow_dispatch:
+
+# Só precisa ler o repositório e escrever na Issue.
+permissions:
+  contents: read
+  issues: write
+
+# Dois pushes seguidos não podem brigar pela mesma Issue. O último ganha.
+concurrency:
+  group: status-deploy
+  cancel-in-progress: true
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório com histórico e tags
+        uses: actions/checkout@v4
+        with:
+          # fetch-depth 0 é obrigatório: sem o histórico completo não dá pra
+          # contar commits entre a tag de produção e a trunk.
+          fetch-depth: 0
+          ref: trunk
+
+      - name: Calcular o que está pendente
+        id: calc
+        env:
+          TZ: America/Sao_Paulo
+        run: |
+          set -euo pipefail
+          git fetch --tags --quiet --force
+
+          ULTIMA_TAG=$(git tag -l 'prod-*' --sort=-creatordate | head -1 || true)
+
+          if [ -z "$ULTIMA_TAG" ]; then
+            # Repositório nunca deployado — estado válido, não é erro.
+            {
+              echo "quantidade=0"
+              echo "titulo=⚪ Nenhum deploy de produção registrado ainda"
+              echo "tag=(nenhuma)"
+              echo "quando=—"
+            } >> "$GITHUB_OUTPUT"
+            echo "SEM_TAG=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          QTD=$(git rev-list --count "$ULTIMA_TAG"..HEAD)
+          QUANDO=$(git log -1 --format=%cd --date=format:'%d/%m/%Y às %H:%M' "$ULTIMA_TAG")
+
+          if [ "$QTD" -eq 0 ]; then
+            TITULO="🟢 Produção em dia com a QA"
+          elif [ "$QTD" -eq 1 ]; then
+            TITULO="🟡 1 commit aguardando produção"
+          else
+            TITULO="🟡 $QTD commits aguardando produção"
+          fi
+
+          # A lista dos commits pendentes vai pro corpo da Issue. Limitada a
+          # 50 pra não estourar o tamanho de corpo da API em um acúmulo grande.
+          git log --no-decorate --format='- `%h` %s — %an, %cd' \
+            --date=format:'%d/%m' "$ULTIMA_TAG"..HEAD | head -50 > /tmp/pendentes.md
+
+          {
+            echo "quantidade=$QTD"
+            echo "titulo=$TITULO"
+            echo "tag=$ULTIMA_TAG"
+            echo "quando=$QUANDO"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Montar o corpo da Issue
+        env:
+          QTD: ${{ steps.calc.outputs.quantidade }}
+          TAG: ${{ steps.calc.outputs.tag }}
+          QUANDO: ${{ steps.calc.outputs.quando }}
+          REPO: ${{ github.repository }}
+          TZ: America/Sao_Paulo
+        run: |
+          set -euo pipefail
+          AGORA=$(date '+%d/%m/%Y às %H:%M')
+
+          {
+            if [ "$QTD" = "0" ]; then
+              echo "## 🟢 Produção está em dia"
+              echo ""
+              echo "Tudo que está na trunk já foi promovido. Nada pendente."
+            else
+              echo "## 🟡 Tem coisa em QA que ainda não foi pra produção"
+              echo ""
+              echo "**$QTD commit(s)** já testados em \`test.brm.tec.br\` e ainda **não** estão em \`app.brm.tec.br\`."
+            fi
+
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Último deploy de produção | \`$TAG\` — $QUANDO |"
+            echo "| QA (staging) | sempre igual à trunk (deploy automático) |"
+            echo "| Pendentes | **$QTD** |"
+            echo ""
+
+            if [ "$QTD" != "0" ] && [ -s /tmp/pendentes.md ]; then
+              echo "### O que subiria"
+              echo ""
+              cat /tmp/pendentes.md
+              echo ""
+              echo "▶️ **[Promover para produção](https://github.com/$REPO/actions/workflows/deploy-production.yml)** — botão \"Run workflow\", depois aprovar."
+              echo ""
+            fi
+
+            echo "---"
+            echo ""
+            echo "<sub>Atualizado automaticamente em $AGORA. Não edite à mão — o conteúdo é sobrescrito a cada push na trunk e a cada deploy de produção.</sub>"
+          } > /tmp/corpo.md
+
+      - name: Criar ou atualizar a Issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITULO: ${{ steps.calc.outputs.titulo }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # O label é o que identifica a Issue entre todas as outras. Criar é
+          # idempotente: se já existe, o || true segura o erro.
+          gh label create status-deploy \
+            --description "Painel automático de deploy — não editar à mão" \
+            --color 0E8A16 --repo "$REPO" 2>/dev/null || true
+
+          NUMERO=$(gh issue list --repo "$REPO" --label status-deploy \
+                     --state open --limit 1 --json number \
+                     --jq '.[0].number // empty')
+
+          if [ -z "$NUMERO" ]; then
+            echo "Nenhuma Issue de status ainda — criando."
+            NUMERO=$(gh issue create --repo "$REPO" \
+              --title "$TITULO" --body-file /tmp/corpo.md \
+              --label status-deploy | grep -oE '[0-9]+$')
+            echo "::notice::Issue #$NUMERO criada. FIXE ELA UMA VEZ: abra a Issue → menu lateral → Pin issue."
+          else
+            gh issue edit "$NUMERO" --repo "$REPO" \
+              --title "$TITULO" --body-file /tmp/corpo.md
+            echo "Issue #$NUMERO atualizada."
+          fi
+
+          # Fixar via API. Pode falhar por permissão do GITHUB_TOKEN — por isso
+          # não derruba o workflow: a Issue já está correta, só não fixada, e
+          # fixar à mão é um clique que vale pra sempre.
+          ID=$(gh api "repos/$REPO/issues/$NUMERO" --jq .node_id)
+          gh api graphql -f query='
+            mutation($id: ID!) { pinIssue(input: {issueId: $id}) { issue { number } } }
+          ' -f id="$ID" >/dev/null 2>&1 \
+            && echo "Issue fixada." \
+            || echo "::warning::Não consegui fixar automaticamente. Abra a Issue #$NUMERO e use 'Pin issue' — só precisa uma vez."
+
+          echo "[Ver painel](https://github.com/$REPO/issues/$NUMERO)" >> "$GITHUB_STEP_SUMMARY"
