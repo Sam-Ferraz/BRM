@@ -273,8 +273,14 @@ export class MetaTokenService {
       })
     }
 
-    if (erros.length > 0) {
-      console.warn('[Meta] granular_scopes: alvos que nao resolveram:', erros)
+    // target_ids traz negocio e conta de anuncio junto com as Paginas. Pedir
+    // access_token num no que nao e Pagina devolve sempre o mesmo erro #100
+    // "nonexisting field (access_token)". Isso e o caminho NORMAL, nao falha:
+    // logar enchia o journal de erro toda vez que alguem conectava. Fica so o
+    // que for erro de verdade — token invalido, rede, permissao.
+    const inesperados = erros.filter((e) => !/nonexisting field \(access_token\)/.test(e))
+    if (inesperados.length > 0) {
+      console.warn('[Meta] granular_scopes: alvos que nao resolveram:', inesperados)
     }
     return encontradas
   }
