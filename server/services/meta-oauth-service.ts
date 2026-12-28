@@ -232,17 +232,24 @@ export class MetaOAuthService {
    *      sozinho — é o tropeço mais comum de quem já conectou antes.
    *   3. A conta realmente não administra Página nenhuma (entrou com o perfil
    *      pessoal errado).
+   *   4. (desde 28/12/2026) A Página existe dentro de um Gerenciador de
+   *      Negócios, mas o Facebook devolveu a Página SEM token porque a pessoa
+   *      administra o NEGÓCIO e não foi atribuída na PÁGINA. Nesse caso
+   *      reconectar não resolve nada — é preciso receber cargo na Página.
    *
    * O log guarda quem autorizou e o que foi concedido — sem token nenhum.
    */
   private async explainNoPages(userToken: string): Promise<string> {
     const diag = await this.tokenService.describeAuthorization(userToken)
 
-    console.warn('[Meta] /me/accounts voltou vazio na conexão:', {
+    console.warn('[Meta] nenhuma Página utilizável na conexão:', {
       fb_user_id: diag.user_id ?? '(desconhecido)',
       fb_user_name: diag.user_name ?? '(desconhecido)',
       granted: diag.granted,
       declined: diag.declined,
+      negocios: diag.businesses?.map((b) => b.name ?? b.id) ?? [],
+      paginas_bm_com_token: diag.businessPagesWithToken ?? [],
+      paginas_bm_sem_token: diag.businessPagesWithoutToken ?? [],
     })
 
     const quem = diag.user_name ? ` (${diag.user_name})` : ''
@@ -252,6 +259,29 @@ export class MetaOAuthService {
         `O Facebook não liberou a permissão de listar suas Páginas para a conta usada${quem}. ` +
         'Isso acontece quando a conta ainda não tem acesso liberado ao app do BRM. ' +
         'Fale com o suporte do BRM antes de tentar de novo.'
+      )
+    }
+
+    // Caso 4: a Página ESTÁ no Gerenciador de Negócios, só veio sem token.
+    // Mandar reconectar aqui seria mandar repetir o que já falhou.
+    const semToken = diag.businessPagesWithoutToken ?? []
+    if (semToken.length > 0) {
+      const lista = semToken.slice(0, 3).join(', ')
+      return (
+        `Encontramos a Página ${lista} no seu Gerenciador de Negócios, mas o Facebook ` +
+        `não liberou o acesso dela para a conta usada${quem}. ` +
+        'Isso acontece quando você administra o NEGÓCIO mas não está atribuído à PÁGINA. ' +
+        'Entre em business.facebook.com → Configurações → Páginas → selecione a Página → ' +
+        'Pessoas → adicione seu usuário com Controle total, e conecte de novo.'
+      )
+    }
+
+    // Tem negócio no BM, mas nenhuma Página dentro dele.
+    if ((diag.businesses?.length ?? 0) > 0) {
+      return (
+        `A conta usada${quem} administra um Gerenciador de Negócios, mas não há nenhuma Página ` +
+        'dentro dele. Adicione a Página da imobiliária ao Gerenciador de Negócios ' +
+        '(business.facebook.com → Configurações → Páginas → Adicionar) e conecte de novo.'
       )
     }
 

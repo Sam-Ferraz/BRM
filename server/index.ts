@@ -509,8 +509,10 @@ whatsappSessionRepository
 // Cron de resumo automatico de conversas — roda a cada 5 minutos.
 // Varre conversas com pausa de 15min desde a ultima mensagem, gera resumo
 // via Claude Haiku (transcreve audios inbound via Whisper se disponivel) e
-// insere como atendimento na linha do tempo do negocio. Evita duplicatas
-// via conversations.last_summary_at.
+// GRAVA O RESUMO NO ATENDIMENTO que o ChatService ja criou pra aquela conversa
+// naquele dia. Nao insere atendimento proprio: conversa sem atendimento no dia
+// (contato sem negocio em funil) nao e resumida. Evita duplicatas via
+// conversations.last_summary_at.
 // Pulado em dev se DISABLE_SUMMARY_CRON=1, pra nao consumir API key enquanto
 // trabalha-se em features sem relacao com chat.
 if (process.env.DISABLE_SUMMARY_CRON !== '1') {

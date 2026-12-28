@@ -42,6 +42,17 @@ export interface PageTokenEntry {
 }
 
 /**
+ * O que o Gerenciador de Negocios devolveu, cru. Separado de PageTokenEntry
+ * porque aqui o access_token e OPCIONAL de proposito: a Pagina pode existir
+ * no negocio e mesmo assim voltar sem token, e justamente essa diferenca que
+ * o diagnostico precisa enxergar pra orientar o cliente.
+ */
+interface BusinessDiscovery {
+  businesses: { id: string; name?: string }[]
+  pages: { id: string; name?: string; access_token?: string; tasks?: string[] }[]
+}
+
+/**
  * Retrato do que o cliente REALMENTE autorizou. Serve só pra diagnóstico:
  * quando /me/accounts volta vazio, a causa pode ser "não administra Página",
  * "não marcou a Página na tela do Facebook" ou "a permissão nem foi
@@ -54,6 +65,16 @@ export interface AuthorizationSummary {
   granted: string[]
   /** Permissões pedidas e recusadas/pendentes */
   declined: string[]
+  /**
+   * O que apareceu no Gerenciador de Negocios do usuario. Preenchido so no
+   * diagnostico, pra distinguir "nao tem Pagina em lugar nenhum" de "tem
+   * Pagina no BM mas o Facebook nao entregou o token dela".
+   */
+  businesses?: { id: string; name?: string }[]
+  /** Paginas vistas via BM, COM token utilizavel. */
+  businessPagesWithToken?: string[]
+  /** Paginas vistas via BM SEM token — existem, mas falta cargo na Pagina. */
+  businessPagesWithoutToken?: string[]
 }
 
 export class MetaTokenService {
@@ -105,10 +126,60 @@ export class MetaTokenService {
   }
 
   /**
-   * Chama /me/accounts com o long-lived user token. Cada Page listada vem com
-   * seu Page Access Token PERMANENTE (não expira, é a mágica desse fluxo).
+   * Paginas que o usuario pode usar, COM Page Access Token permanente.
+   *
+   * Duas fontes, porque uma so nao cobre a realidade do mercado:
+   *
+   *   1. /me/accounts — Paginas em que o usuario tem cargo ATRIBUIDO NA
+   *      PROPRIA PAGINA. Era a unica fonte ate 28/12/2026.
+   *   2. Gerenciador de Negocios — /me/businesses e, para cada negocio,
+   *      owned_pages e client_pages.
+   *
+   * Por que a fonte 2 passou a existir: uma Pagina que mora dentro de um
+   * Business Manager NAO aparece em /me/accounts quando a pessoa administra o
+   * negocio mas nao foi atribuida na Pagina. O Facebook concede
+   * business_management normalmente e devolve lista vazia assim mesmo — foi
+   * exatamente o que aconteceu em 28/12 (log: /me/accounts voltou vazio com
+   * as cinco permissoes concedidas). Em imobiliaria que trabalha com agencia,
+   * a Pagina dentro de BM e o caso NORMAL, nao a excecao.
+   *
+   * Dedupe por page id: a mesma Pagina pode vir pelas duas fontes.
    */
   async listPagesWithTokens(userToken: string): Promise<PageTokenEntry[]> {
+    const porId = new Map<string, PageTokenEntry>()
+
+    for (const entry of await this.listDirectPages(userToken)) {
+      if (entry.access_token) porId.set(entry.id, entry)
+    }
+
+    // O BM e complemento, nunca pre-requisito: se essa descoberta falhar, as
+    // Paginas diretas que ja achamos continuam valendo. Por isso o catch.
+    try {
+      const { pages } = await this.listBusinessPages(userToken)
+      for (const p of pages) {
+        if (!p.access_token || porId.has(p.id)) continue
+        porId.set(p.id, {
+          id: p.id,
+          name: p.name ?? p.id,
+          access_token: p.access_token,
+          tasks: p.tasks,
+        })
+      }
+    } catch (err) {
+      console.warn(
+        '[Meta] Descoberta de Paginas via Gerenciador de Negocios falhou:',
+        err instanceof Error ? err.message : err,
+      )
+    }
+
+    return [...porId.values()]
+  }
+
+  /**
+   * /me/accounts — Paginas com cargo direto. Cada uma vem com seu Page Access
+   * Token PERMANENTE (nao expira, e a magica desse fluxo).
+   */
+  private async listDirectPages(userToken: string): Promise<PageTokenEntry[]> {
     const url = `${GRAPH_BASE}/me/accounts?fields=id,name,access_token,tasks`
     const res = await fetch(url, { headers: { Authorization: `Bearer ${userToken}` } })
     if (!res.ok) {
@@ -117,6 +188,59 @@ export class MetaTokenService {
     }
     const body = (await res.json()) as { data?: PageTokenEntry[] }
     return Array.isArray(body.data) ? body.data : []
+  }
+
+  /**
+   * Paginas alcancaveis pelo Gerenciador de Negocios. Exige business_management,
+   * que o BRM ja pede no OAuth desde sempre — so nunca tinha usado.
+   *
+   * owned_pages  = Paginas do proprio negocio.
+   * client_pages = Paginas de cliente que o negocio administra (caso agencia).
+   *
+   * ATENCAO: o Facebook so devolve access_token da Pagina quando o usuario tem
+   * acesso suficiente a ela. Pagina pode aparecer aqui SEM token; nesse caso
+   * ela e inutilizavel pro webhook e o usuario precisa receber cargo na
+   * Pagina. Quem explica isso ao usuario e o describeAuthorization.
+   */
+  private async listBusinessPages(userToken: string): Promise<BusinessDiscovery> {
+    const auth = { Authorization: `Bearer ${userToken}` }
+    const resultado: BusinessDiscovery = { businesses: [], pages: [] }
+    const vistas = new Set<string>()
+
+    const negocios = await this.fetchJson<{ data?: { id: string; name?: string }[] }>(
+      `${GRAPH_BASE}/me/businesses?fields=id,name`,
+      auth,
+    )
+    for (const negocio of negocios?.data ?? []) {
+      if (!negocio?.id) continue
+      resultado.businesses.push({ id: negocio.id, name: negocio.name })
+      for (const borda of ['owned_pages', 'client_pages']) {
+        const pagina = await this.fetchJson<{ data?: BusinessDiscovery['pages'] }>(
+          `${GRAPH_BASE}/${negocio.id}/${borda}?fields=id,name,access_token,tasks`,
+          auth,
+        )
+        for (const p of pagina?.data ?? []) {
+          // Mesma Pagina pode vir por owned_pages de um negocio e client_pages
+          // de outro. Fica so a primeira ocorrencia.
+          if (!p?.id || vistas.has(p.id)) continue
+          vistas.add(p.id)
+          resultado.pages.push(p)
+        }
+      }
+    }
+
+    return resultado
+  }
+
+  /** GET que devolve null em vez de explodir — usado onde a falha e tolerada. */
+  private async fetchJson<T>(url: string, auth: Record<string, string>): Promise<T | null> {
+    try {
+      const res = await fetch(url, { headers: auth })
+      if (!res.ok) return null
+      return (await res.json()) as T
+    } catch {
+      return null
+    }
   }
 
   /**
@@ -157,6 +281,23 @@ export class MetaTokenService {
       }
     } catch {
       // idem
+    }
+
+    // Retrato do Gerenciador de Negocios. É o que transforma o erro generico
+    // "nenhuma Pagina" em instrucao acionavel: sem negocio nenhum é um
+    // problema; negocio com Pagina que voltou SEM token é outro, e a saida
+    // pra ele é dar cargo na Pagina, não repetir a conexão.
+    try {
+      const { businesses, pages } = await this.listBusinessPages(userToken)
+      summary.businesses = businesses
+      summary.businessPagesWithToken = pages
+        .filter((p) => p.access_token)
+        .map((p) => p.name ?? p.id)
+      summary.businessPagesWithoutToken = pages
+        .filter((p) => !p.access_token)
+        .map((p) => p.name ?? p.id)
+    } catch {
+      // idem — diagnóstico nunca pode piorar o erro original
     }
 
     return summary
