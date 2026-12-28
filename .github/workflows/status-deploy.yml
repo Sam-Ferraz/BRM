@@ -1,7 +1,16 @@
-name: Status de Deploy
+name: 🚦 Fila para Produção
 
-# Mantém UMA Issue fixada sempre atualizada respondendo a pergunta que a aba
-# Actions não responde: "tem coisa em QA que ainda não foi pra produção?"
+# Responde, em DOIS lugares, a pergunta que a aba Actions não responde:
+# "tem coisa em QA que ainda não foi pra produção?"
+#
+#   1. Issue fixada  → diz QUANTOS e QUAIS commits (detalhe)
+#   2. Esta lista    → ✅ prod em dia · ❌ tem fila   (bate o olho)
+#
+# ATENÇÃO ao ❌: aqui ele NÃO significa erro. Significa "tem deploy
+# esperando". É o único recurso que o GitHub oferece pra sinalizar estado na
+# lista de workflows: o nome do run não pode ser calculado em tempo de
+# execução, só o ícone de status muda. Se o vermelho incomodar, apague o
+# último step deste arquivo — a Issue continua funcionando igual.
 #
 # Por que Issue e não README: atualizar o README exigiria um commit a cada
 # push, e commit na trunk dispara o deploy de staging — viraria um laço de
@@ -189,3 +198,32 @@ jobs:
             || echo "::warning::Não consegui fixar automaticamente. Abra a Issue #$NUMERO e use 'Pin issue' — só precisa uma vez."
 
           echo "[Ver painel](https://github.com/$REPO/issues/$NUMERO)" >> "$GITHUB_STEP_SUMMARY"
+
+      # É ESTE step que pinta o ícone na lista de workflows. Verde quando não
+      # há nada esperando, vermelho quando há. Fica por último de propósito:
+      # a Issue já foi atualizada antes, então o vermelho nunca impede o
+      # painel de ficar correto.
+      - name: Sinalizar na lista do Actions
+        env:
+          QTD: ${{ steps.calc.outputs.quantidade }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$QTD" = "0" ]; then
+            echo "## ✅ Produção em dia" >> "$GITHUB_STEP_SUMMARY"
+            echo "Nada esperando promoção." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            echo "## ❌ $QTD commit(s) esperando produção"
+            echo ""
+            echo "**Isto não é um erro.** O vermelho aqui quer dizer que tem"
+            echo "deploy na fila — é assim que este workflow mostra o estado"
+            echo "na lista, já que o GitHub não deixa mudar o nome do run."
+            echo ""
+            echo "➡️ [Promover para produção](https://github.com/$REPO/actions/workflows/deploy-production.yml)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "::error title=Fila para produção::$QTD commit(s) em QA ainda não promovidos. Não é falha — é o sinal de que há deploy pendente."
+          exit 1
