@@ -50,6 +50,11 @@ const OAUTH_DIALOG_URL = `https://www.facebook.com/${META_GRAPH_VERSION}/dialog/
  * leads_retrieval e pages_show_list exigem Acesso Avançado (App Review) pra
  * funcionar com Páginas de terceiros. Enquanto não houver aprovação, só
  * funciona com quem tem cargo (admin/dev/testador) no App BRM.
+ *
+ * ATENÇÃO: com config_id (Login para Empresas) o Facebook IGNORA este scope —
+ * as permissões vêm da configuração salva no painel do app. A lista continua
+ * aqui porque é o fallback quando não há config_id, e porque documenta o que
+ * a configuração precisa conter. Mexeu aqui, mexa lá também.
  */
 const SCOPES = [
   'pages_show_list',
@@ -57,6 +62,26 @@ const SCOPES = [
   'pages_manage_metadata',
   'leads_retrieval',
 ].join(',')
+
+/**
+ * Identificação da configuração do Login do Facebook para Empresas.
+ *
+ * Por que isso existe (diagnosticado em 28/12/2026): o App BRM é do tipo
+ * EMPRESA. App desse tipo usa Login para Empresas, onde o parâmetro que vale
+ * é config_id — scope é ignorado. Sem config_id o diálogo abre, a pessoa
+ * autoriza, o Facebook responde "deu certo" e NENHUM ativo é concedido:
+ * /me/accounts vazio, /me/businesses vazio, e a tela de escolher a Página
+ * nunca aparece. Foi exatamente o sintoma de três tentativas seguidas.
+ *
+ * Fica com valor embutido de propósito: config_id NÃO é segredo (viaja na
+ * barra de endereços do cliente) e deixá-lo só no .env obrigaria a mexer no
+ * servidor a cada ambiente. META_LOGIN_CONFIG_ID continua podendo
+ * sobrescrever, pra quem rodar o BRM com um app Meta próprio.
+ *
+ * Configuração "BRM Lead Ads": token de acesso do USUÁRIO (não system user),
+ * com as cinco permissões — as quatro do SCOPES mais business_management.
+ */
+const DEFAULT_LOGIN_CONFIG_ID = '2091757984868990'
 
 export interface MetaPageOption {
   id: string
@@ -139,9 +164,23 @@ export class MetaOAuthService {
       client_id: this.getAppId(),
       redirect_uri: this.getRedirectUri(),
       response_type: 'code',
-      scope: SCOPES,
       state,
     })
+
+    const configId = process.env.META_LOGIN_CONFIG_ID || DEFAULT_LOGIN_CONFIG_ID
+    if (configId) {
+      // Trio exigido pelo Login para Empresas. override_default_response_type
+      // é o que garante que o Facebook devolva `code` na query string em vez
+      // do tipo padrão da configuração — sem ele o callback não recebe nada
+      // pra trocar por token. scope NÃO vai junto: a doc da Meta recomenda
+      // não enviar, e as permissões já estão na configuração.
+      params.set('config_id', configId)
+      params.set('override_default_response_type', 'true')
+    } else {
+      // Fallback pro Login clássico (app que não seja do tipo Empresa).
+      params.set('scope', SCOPES)
+    }
+
     return `${OAUTH_DIALOG_URL}?${params.toString()}`
   }
 
