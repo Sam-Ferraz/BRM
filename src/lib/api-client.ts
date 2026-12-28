@@ -564,6 +564,8 @@ export interface CalendarEvent {
   deal_id?: number | null
   product_id?: number | null
   status: CalendarEventStatus
+  /** true = colegas veem só "Ocupado"; null = anterior a essa escolha. */
+  hide_title?: boolean | null
   created_at?: string
   updated_at?: string
 }
@@ -595,6 +597,22 @@ export interface AgendaItem {
   followup_next_action?: string | null
   location?: string | null
   html_link?: string | null
+  /** Nome oculto pelo dono: só aparece "Ocupado". */
+  masked?: boolean
+}
+
+/** Compromisso de um colega no dia consultado (minutos desde 00:00). */
+export interface AvailabilityEvent {
+  start_min: number
+  end_min: number
+  /** null = o dono ocultou o nome: mostrar so "Ocupado". */
+  title: string | null
+}
+
+export interface UserAvailability {
+  user_id: number
+  user_name: string
+  events: AvailabilityEvent[]
 }
 
 export interface GoogleCalendarStatus {
@@ -1432,6 +1450,11 @@ export const api = {
       if (filters?.viewAll) params.append('viewAll', '1')
       const q = params.toString()
       return apiClient.get<ApiResponse<AgendaItem>>(`/calendar/agenda${q ? `?${q}` : ''}`)
+    },
+    /** Horários ocupados dos colegas num dia (yyyy-MM-dd). */
+    getAvailability: async (date: string, timezone: string): Promise<{ data: UserAvailability[] }> => {
+      const params = new URLSearchParams({ date, timezone })
+      return apiClient.get<{ data: UserAvailability[] }>(`/calendar/availability?${params}`)
     },
     listEvents: async (filters?: { from?: string; to?: string; viewAll?: boolean }): Promise<ApiResponse<CalendarEventWithDetails>> => {
       const params = new URLSearchParams()

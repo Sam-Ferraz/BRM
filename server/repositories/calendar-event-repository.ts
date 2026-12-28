@@ -95,8 +95,8 @@ export class CalendarEventRepository extends BaseRepository {
       const result = await client.query(
         `INSERT INTO calendar_events
            (account_id, user_id, title, description, location, start_at, end_at, all_day, color,
-            client_id, deal_id, product_id, status)
-         VALUES ($1, $2, $3, $4, $5, $6::timestamp, $7::timestamp, $8, $9, $10, $11, $12, $13)
+            client_id, deal_id, product_id, status, hide_title)
+         VALUES ($1, $2, $3, $4, $5, $6::timestamp, $7::timestamp, $8, $9, $10, $11, $12, $13, $14)
          RETURNING *`,
         [
           accountId,
@@ -112,6 +112,7 @@ export class CalendarEventRepository extends BaseRepository {
           input.deal_id ?? null,
           input.product_id ?? null,
           input.status ?? 'scheduled',
+          input.hide_title ?? false,
         ]
       )
       return result.rows[0]
@@ -147,6 +148,7 @@ export class CalendarEventRepository extends BaseRepository {
       if (input.deal_id !== undefined) addField('deal_id', input.deal_id ?? null)
       if (input.product_id !== undefined) addField('product_id', input.product_id ?? null)
       if (input.status !== undefined) addField('status', input.status)
+      if (input.hide_title !== undefined) addField('hide_title', input.hide_title)
 
       if (fields.length === 0) return this.findById(accountId, id) as any
       values.push(id)
@@ -169,6 +171,61 @@ export class CalendarEventRepository extends BaseRepository {
         [id, accountId]
       )
       return result.rows.length > 0
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
+   * Colegas ativos da conta e o que ocupa o dia deles: compromissos da agenda
+   * e agendamentos com cliente (sem hora final = 1h). Cada linha e um colega x
+   * item; quem esta livre vem com os campos do item nulos.
+   *
+   * calendar_events guarda hora local; appointments guarda UTC.
+   */
+  async findDayByColleague(
+    accountId: number,
+    exceptUserId: number,
+    date: string,
+    timezone: string
+  ): Promise<Array<{
+    user_id: number
+    user_name: string
+    title: string | null
+    hide_title: boolean | null
+    source: 'event' | 'schedule' | null
+    start_min: number | null
+    end_min: number | null
+  }>> {
+    const client = await this.getClient()
+    try {
+      const result = await client.query(
+        `WITH items AS (
+           SELECT e.user_id, e.title, e.hide_title, 'event'::text AS source,
+                  CASE WHEN e.all_day THEN e.start_at::date::timestamp ELSE e.start_at END AS s,
+                  CASE WHEN e.all_day THEN COALESCE(e.end_at, e.start_at)::date + INTERVAL '1 day'
+                       ELSE COALESCE(e.end_at, e.start_at + INTERVAL '1 hour') END         AS f
+             FROM calendar_events e
+            WHERE e.account_id = $1 AND e.status <> 'cancelled'
+           UNION ALL
+           SELECT a.user_id, NULL, true, 'schedule',
+                  timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC'),
+                  timezone($4, a.scheduled_datetime AT TIME ZONE 'UTC') + INTERVAL '1 hour'
+             FROM appointments a
+            WHERE a.account_id = $1 AND a.type = 'schedule'
+         )
+         SELECT u.id AS user_id, u.name AS user_name, i.title, i.hide_title, i.source,
+                -- GREATEST/LEAST ignoram NULL: sem o CASE, quem esta livre viraria 0h-24h
+                CASE WHEN i.source IS NOT NULL THEN (EXTRACT(EPOCH FROM GREATEST(i.s, $3::timestamp) - $3::timestamp) / 60)::int END AS start_min,
+                CASE WHEN i.source IS NOT NULL THEN (EXTRACT(EPOCH FROM LEAST(i.f, $3::timestamp + INTERVAL '1 day') - $3::timestamp) / 60)::int END AS end_min
+           FROM users u
+           LEFT JOIN items i ON i.user_id = u.id
+                AND i.s < $3::timestamp + INTERVAL '1 day' AND i.f > $3::timestamp
+          WHERE u.account_id = $1 AND u.id <> $2 AND u.active AND u.role <> 'ai_agent'
+          ORDER BY u.name, u.id, i.s, i.f`,
+        [accountId, exceptUserId, date, timezone]
+      )
+      return result.rows
     } finally {
       this.releaseClient(client)
     }
@@ -236,7 +293,8 @@ export class CalendarEventRepository extends BaseRepository {
           c.name               AS client_name,
           d.client             AS deal_client,
           p.name               AS product_name,
-          NULL::text           AS followup_next_action
+          NULL::text           AS followup_next_action,
+          e.hide_title         AS hide_title
         FROM calendar_events e
         LEFT JOIN users u    ON e.user_id = u.id
         LEFT JOIN clients c  ON e.client_id = c.id
@@ -266,7 +324,8 @@ export class CalendarEventRepository extends BaseRepository {
           f.client_name        AS client_name,
           d.client             AS deal_client,
           NULL::text           AS product_name,
-          f.next_action        AS followup_next_action
+          f.next_action        AS followup_next_action,
+          NULL::boolean        AS hide_title
         FROM follow_ups f
         LEFT JOIN users u        ON f.user_id = u.id
         LEFT JOIN appointments a ON f.appointment_id = a.id

@@ -7,7 +7,7 @@ const APP_STORAGE_TIMEZONE = 'UTC'
 
 const timeZoneFormatterCache = new Map<string, Intl.DateTimeFormat>()
 
-function getUserTimezone(): string {
+export function getUserTimezone(): string {
   return localStorage.getItem('userTimezone') || 'America/Sao_Paulo'
 }
 

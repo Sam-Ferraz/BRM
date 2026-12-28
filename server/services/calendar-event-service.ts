@@ -1,6 +1,7 @@
 import { CalendarEventRepository } from '../repositories/index.js'
 import { GoogleCalendarService } from './google-calendar-service.js'
-import { CalendarEvent, CalendarEventWithDetails, CalendarEventStatus, AgendaItem, ApiResponse } from '../types/index.js'
+import { CalendarEvent, CalendarEventWithDetails, CalendarEventStatus, AgendaItem, ApiResponse, UserAvailability } from '../types/index.js'
+import { BUSY_LABEL, CalendarViewer, canManageEvent, canSeeEventDetails } from '../utils/calendar-visibility.js'
 
 /**
  * CalendarEventService — regras do módulo Agenda.
@@ -11,6 +12,8 @@ import { CalendarEvent, CalendarEventWithDetails, CalendarEventStatus, AgendaIte
  *     (querystring viewAll=1 ou userId=X). Endpoint recebe o role e decide.
  *   • Compromissos vinculados a cliente/deal/produto ajudam a dar contexto
  *     (ex: "Reunião de proposta com cliente X").
+ *   • O dono decide se os colegas veem o nome (utils/calendar-visibility).
+ *     Quem nao ve recebe "Ocupado" — o nome nem sai do servidor.
  *   • Multi-tenancy: accountId obrigatório em todos os métodos — nunca vaza
  *     dado entre accounts.
  */
@@ -30,16 +33,68 @@ export class CalendarEventService {
       from?: string
       to?: string
       status?: CalendarEventStatus | 'all'
-    }
+    },
+    viewer: CalendarViewer
   ): Promise<ApiResponse<CalendarEventWithDetails[]>> {
     const events = await this.repo.findAll(accountId, filters)
-    return { data: events, total: events.length }
+    return { data: events.map((e) => this.maskFor(e, viewer)), total: events.length }
   }
 
-  async getById(accountId: number, id: number): Promise<CalendarEventWithDetails> {
+  /** Sem permissao responde "not found", pra nao confirmar que existe. */
+  async getById(accountId: number, id: number, viewer: CalendarViewer): Promise<CalendarEventWithDetails> {
     const event = await this.repo.findById(accountId, id)
-    if (!event) throw new Error('CalendarEvent not found')
+    if (!event || !canManageEvent(event, viewer)) throw new Error('CalendarEvent not found')
     return event
+  }
+
+  private maskFor<T extends {
+    user_id: number
+    title: string
+    hide_title?: boolean | null
+    description?: string | null
+    location?: string | null
+    color?: string | null
+    client_name?: string | null
+    deal_client?: string | null
+    product_name?: string | null
+  }>(event: T, viewer: CalendarViewer): T {
+    if (canSeeEventDetails(event, viewer)) return event
+    return {
+      ...event,
+      title: BUSY_LABEL,
+      description: null,
+      location: null,
+      color: null,
+      client_id: null,
+      deal_id: null,
+      product_id: null,
+      client_name: null,
+      deal_client: null,
+      product_name: null,
+      masked: true,
+    }
+  }
+
+  /** Horarios ocupados de cada colega num dia. */
+  async getAvailability(
+    accountId: number,
+    date: string,
+    timezone: string,
+    viewer: CalendarViewer
+  ): Promise<UserAvailability[]> {
+    const rows = await this.repo.findDayByColleague(accountId, viewer.userId, date, timezone)
+    const byUser = new Map<number, UserAvailability>()
+    for (const row of rows) {
+      const person = byUser.get(row.user_id) ?? { user_id: row.user_id, user_name: row.user_name, events: [] }
+      byUser.set(row.user_id, person)
+      if (row.start_min === null || row.end_min === null) continue
+      person.events.push({
+        start_min: row.start_min,
+        end_min: row.end_min,
+        title: row.source === 'event' && canSeeEventDetails(row, viewer) ? row.title : null,
+      })
+    }
+    return [...byUser.values()]
   }
 
   async create(
@@ -56,6 +111,7 @@ export class CalendarEventService {
       client_id?: number | null
       deal_id?: number | null
       product_id?: number | null
+      hide_title?: boolean
     }
   ): Promise<CalendarEvent> {
     if (!input.title || !input.title.trim()) throw new Error('title is required')
@@ -73,22 +129,26 @@ export class CalendarEventService {
       deal_id: input.deal_id ?? null,
       product_id: input.product_id ?? null,
       status: 'scheduled',
+      hide_title: input.hide_title === true,
     })
   }
 
   async update(
     accountId: number,
     id: number,
-    input: Partial<Omit<CalendarEvent, 'id' | 'account_id' | 'user_id' | 'created_at' | 'updated_at'>>
+    input: Partial<Omit<CalendarEvent, 'id' | 'account_id' | 'user_id' | 'created_at' | 'updated_at'>>,
+    viewer: CalendarViewer
   ): Promise<CalendarEvent> {
-    const existing = await this.repo.findById(accountId, id)
-    if (!existing) throw new Error('CalendarEvent not found')
+    const existing = await this.getById(accountId, id, viewer)
+    // So o dono decide quem ve o nome
+    if (existing.user_id !== viewer.userId) input = { ...input, hide_title: undefined }
     const updated = await this.repo.update(accountId, id, input)
     if (!updated) throw new Error('CalendarEvent not found')
     return updated
   }
 
-  async delete(accountId: number, id: number): Promise<{ success: boolean }> {
+  async delete(accountId: number, id: number, viewer: CalendarViewer): Promise<{ success: boolean }> {
+    await this.getById(accountId, id, viewer)
     const ok = await this.repo.delete(accountId, id)
     if (!ok) throw new Error('CalendarEvent not found')
     return { success: true }
@@ -106,9 +166,12 @@ export class CalendarEventService {
    */
   async getAgenda(
     accountId: number,
-    filters: { userId?: number; from?: string; to?: string }
+    filters: { userId?: number; from?: string; to?: string },
+    viewer: CalendarViewer
   ): Promise<ApiResponse<AgendaItem[]>> {
-    const items = await this.repo.getAgenda(accountId, filters)
+    const items = (await this.repo.getAgenda(accountId, filters)).map((item) =>
+      item.kind === 'event' ? this.maskFor(item, viewer) : item
+    )
 
     if (this.googleService && filters.userId && filters.from && filters.to) {
       try {

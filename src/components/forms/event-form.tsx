@@ -10,9 +10,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Trash2 } from "lucide-react"
+import { ChevronDown, Trash2 } from "lucide-react"
 import { api, type CalendarEvent, type CalendarEventStatus } from "@/lib/api-client"
 import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/hooks/use-auth"
+import { ColleagueAvailability } from "@/components/colleague-availability"
 
 interface EventFormProps {
   open: boolean
@@ -38,12 +40,16 @@ const STATUS_OPTIONS: { value: CalendarEventStatus; label: string }[] = [
   { value: "cancelled", label: "Cancelado" },
 ]
 
-/**
- * Formata Date em "yyyy-MM-ddTHH:mm" pra input datetime-local.
- * Usa horário local — o browser cuida da tz.
- */
-function toDatetimeLocal(date: Date): string {
-  return format(date, "yyyy-MM-dd'T'HH:mm")
+const PRIVACY_OPTIONS = [
+  { hide: false, label: "Nome do evento à vista", hint: "Eles veem o nome e o horário." },
+  { hide: true, label: "Nome do evento oculto", hint: "Eles veem só “Ocupado” nesse horário." },
+]
+
+const toDateInput = (d: Date) => format(d, "yyyy-MM-dd")
+const toTimeInput = (d: Date) => format(d, "HH:mm")
+const toMinutes = (time: string) => {
+  const [h, m] = time.split(":").map(Number)
+  return h * 60 + m
 }
 
 /**
@@ -59,8 +65,15 @@ export function EventForm({ open, onOpenChange, eventId, initialDate, onSaved }:
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [location, setLocation] = useState("")
-  const [startAt, setStartAt] = useState("")
-  const [endAt, setEndAt] = useState("")
+  const [date, setDate] = useState("")
+  const [endDate, setEndDate] = useState("")
+  const [startTime, setStartTime] = useState("")
+  const [endTime, setEndTime] = useState("")
+  /** null = compromisso anterior a esta escolha; vale até o dono escolher. */
+  const [hideTitle, setHideTitle] = useState<boolean | null>(false)
+  const [ownerId, setOwnerId] = useState<number | null>(null)
+  const [showMore, setShowMore] = useState(false)
+  const { user } = useAuth()
   const [allDay, setAllDay] = useState(false)
   const [color, setColor] = useState("#3b82f6")
   const [status, setStatus] = useState<CalendarEventStatus>("scheduled")
@@ -78,8 +91,19 @@ export function EventForm({ open, onOpenChange, eventId, initialDate, onSaved }:
           setTitle(data.title || "")
           setDescription(data.description || "")
           setLocation(data.location || "")
-          setStartAt(data.start_at ? toDatetimeLocal(new Date(data.start_at)) : "")
-          setEndAt(data.end_at ? toDatetimeLocal(new Date(data.end_at)) : "")
+          const start = new Date(data.start_at)
+          // Sem hora final gravada: sugere 1h
+          const end = data.end_at ? new Date(data.end_at) : new Date(start.getTime() + 60 * 60 * 1000)
+          setDate(toDateInput(start))
+          setStartTime(toTimeInput(start))
+          setEndDate(toDateInput(end))
+          setEndTime(toTimeInput(end))
+          setHideTitle(data.hide_title ?? null)
+          setOwnerId(data.user_id)
+          setShowMore(
+            !!data.all_day || !!data.location || !!data.description ||
+            data.status !== "scheduled" || toDateInput(end) !== toDateInput(start)
+          )
           setAllDay(!!data.all_day)
           setColor(data.color || "#3b82f6")
           setStatus(data.status || "scheduled")
@@ -102,13 +126,36 @@ export function EventForm({ open, onOpenChange, eventId, initialDate, onSaved }:
       setTitle("")
       setDescription("")
       setLocation("")
-      setStartAt(toDatetimeLocal(base))
-      setEndAt(toDatetimeLocal(end))
+      setDate(toDateInput(base))
+      setEndDate(toDateInput(end))
+      setStartTime(toTimeInput(base))
+      setEndTime(toTimeInput(end))
+      setHideTitle(false)
+      setOwnerId(null)
+      setShowMore(false)
       setAllDay(false)
       setColor("#3b82f6")
       setStatus("scheduled")
     }
   }, [open, eventId, initialDate, toast, t, onOpenChange])
+
+  // "Termina em" acompanha a data, a menos que o compromisso atravesse dias
+  const changeDate = (next: string) => {
+    if (endDate === date || endDate < next) setEndDate(next)
+    setDate(next)
+  }
+
+  const lastDate = endDate || date
+  const invalidTime = allDay
+    ? lastDate < date
+    : !startTime || !endTime || `${lastDate}T${endTime}` <= `${date}T${startTime}`
+  const selection = invalidTime
+    ? null
+    : allDay
+      ? { start: 0, end: 24 * 60 }
+      : { start: toMinutes(startTime), end: lastDate > date ? 24 * 60 : toMinutes(endTime) }
+  /** Admin editando compromisso de outra pessoa não decide a privacidade dela. */
+  const canChoosePrivacy = ownerId === null || ownerId === Number(user?.id)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -116,8 +163,8 @@ export function EventForm({ open, onOpenChange, eventId, initialDate, onSaved }:
       toast({ title: "Título obrigatório", variant: "destructive" })
       return
     }
-    if (!startAt) {
-      toast({ title: "Data de início obrigatória", variant: "destructive" })
+    if (!date || invalidTime) {
+      toast({ title: "Confira a data e o horário", variant: "destructive" })
       return
     }
 
@@ -131,17 +178,18 @@ export function EventForm({ open, onOpenChange, eventId, initialDate, onSaved }:
       //   local -> format "HH:mm" exibe 10:00.
       // Antes: new Date(startAt).toISOString() convertia 10:00 SP pra
       // 13:00 UTC, backend gravava literal 13:00, UI mostrava 13:00 (+3h).
-      const normalizeLocal = (s: string) => (s.length === 16 ? `${s}:00` : s)
       const payload: Partial<CalendarEvent> = {
         title: title.trim(),
-        description: description.trim() || undefined,
-        location: location.trim() || undefined,
-        start_at: normalizeLocal(startAt),
-        end_at: endAt ? normalizeLocal(endAt) : undefined,
+        // null limpa o campo ao editar
+        description: description.trim() || null,
+        location: location.trim() || null,
+        start_at: `${date}T${allDay ? "00:00" : startTime.slice(0, 5)}:00`,
+        end_at: `${lastDate}T${allDay ? "23:59" : endTime.slice(0, 5)}:00`,
         all_day: allDay,
         color,
         status,
       }
+      if (canChoosePrivacy && hideTitle !== null) payload.hide_title = hideTitle
 
       if (eventId) {
         await api.calendar.updateEvent(eventId, payload)
@@ -191,41 +239,82 @@ export function EventForm({ open, onOpenChange, eventId, initialDate, onSaved }:
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 space-y-4">
           <div className="flex-1 overflow-y-auto p-1 space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="event-title">Título *</Label>
+              <Label htmlFor="event-title">Nome do evento *</Label>
               <Input
                 id="event-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex.: Reunião com cliente"
+                placeholder="Ex.: Visita ao Residencial Mar Azul"
+                maxLength={255}
                 required
               />
             </div>
 
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="col-span-2 space-y-2 sm:col-span-1">
+                <Label htmlFor="event-date">Data *</Label>
+                <Input id="event-date" type="date" value={date} onChange={(e) => changeDate(e.target.value)} required />
+              </div>
+              {!allDay && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="start-time">Início *</Label>
+                    <Input id="start-time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="end-time">Término *</Label>
+                    <Input id="end-time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required />
+                  </div>
+                </>
+              )}
+            </div>
+            {invalidTime && (
+              <p role="alert" className="text-sm text-amber-700">O término precisa ser depois do início.</p>
+            )}
+
+            <ColleagueAvailability date={date} selection={selection} />
+
+            {canChoosePrivacy && (
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-medium">O que os demais usuários da empresa veem</legend>
+                {PRIVACY_OPTIONS.map((opt) => (
+                  <label key={String(opt.hide)} className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm">
+                    <input
+                      type="radio"
+                      name="event-privacy"
+                      checked={hideTitle === opt.hide}
+                      onChange={() => setHideTitle(opt.hide)}
+                      className="mt-0.5 shrink-0 accent-[#0c343c]"
+                    />
+                    <span>
+                      <span className="block font-medium">{opt.label}</span>
+                      <span className="block text-muted-foreground">{opt.hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+
+            <button
+              type="button"
+              aria-expanded={showMore}
+              onClick={() => setShowMore(!showMore)}
+              className="flex items-center gap-1.5 rounded text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronDown className={`h-4 w-4 ${showMore ? "rotate-180" : ""}`} />
+              Mais opções
+            </button>
+
+            {showMore && (
+              <>
             <div className="flex items-center space-x-2">
               <Switch id="all-day" checked={allDay} onCheckedChange={setAllDay} />
               <Label htmlFor="all-day" className="cursor-pointer">Dia todo</Label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="start-at">Início *</Label>
-                <Input
-                  id="start-at"
-                  type={allDay ? "date" : "datetime-local"}
-                  value={allDay ? startAt.slice(0, 10) : startAt}
-                  onChange={(e) => setStartAt(allDay ? `${e.target.value}T00:00` : e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="end-at">Fim</Label>
-                <Input
-                  id="end-at"
-                  type={allDay ? "date" : "datetime-local"}
-                  value={allDay ? endAt.slice(0, 10) : endAt}
-                  onChange={(e) => setEndAt(allDay ? `${e.target.value}T23:59` : e.target.value)}
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="end-date">Termina em</Label>
+              <Input id="end-date" type="date" value={endDate} min={date} onChange={(e) => setEndDate(e.target.value)} />
             </div>
 
             <div className="space-y-2">
@@ -287,6 +376,8 @@ export function EventForm({ open, onOpenChange, eventId, initialDate, onSaved }:
                 </Select>
               </div>
             </div>
+              </>
+            )}
           </div>
 
           <DialogFooter className="flex-col-reverse sm:flex-row sm:justify-between gap-2">
@@ -313,8 +404,8 @@ export function EventForm({ open, onOpenChange, eventId, initialDate, onSaved }:
               >
                 {t("cancel")}
               </Button>
-              <Button type="submit" disabled={loading}>
-                {loading ? t("saving") || "Salvando..." : t("save") || "Salvar"}
+              <Button type="submit" disabled={loading || invalidTime}>
+                {loading ? t("saving") || "Salvando..." : eventId ? t("save") || "Salvar" : "Salvar compromisso"}
               </Button>
             </div>
           </DialogFooter>

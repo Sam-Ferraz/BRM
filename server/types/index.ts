@@ -359,6 +359,8 @@ export interface CalendarEvent {
   deal_id?: number | null
   product_id?: number | null
   status: CalendarEventStatus
+  /** true = colegas veem so "Ocupado"; null = anterior a essa escolha. */
+  hide_title?: boolean | null
   created_at?: Date
   updated_at?: Date
 }
@@ -395,6 +397,22 @@ export interface AgendaItem {
   followup_next_action?: string | null  // só quando kind='followup'
   location?: string | null              // usado no kind='google'
   html_link?: string | null             // link pro evento no Google Calendar (kind='google')
+  hide_title?: boolean | null           // kind='event'
+  masked?: boolean                      // nome oculto para quem consulta
+}
+
+/** Compromisso de um colega no dia consultado (minutos desde 00:00). */
+export interface AvailabilityEvent {
+  start_min: number
+  end_min: number
+  /** null = o dono ocultou o nome: mostrar so "Ocupado". */
+  title: string | null
+}
+
+export interface UserAvailability {
+  user_id: number
+  user_name: string
+  events: AvailabilityEvent[]
 }
 
 // -----------------------------------------------------------------------------

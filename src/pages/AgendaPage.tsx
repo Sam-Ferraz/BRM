@@ -149,6 +149,13 @@ export default function AgendaPage() {
       })
       return
     }
+    if (item.masked) {
+      toast({
+        title: "Ocupado",
+        description: `${item.user_name ?? "O dono"} deixou o nome deste compromisso oculto.`,
+      })
+      return
+    }
     setEditingId(typeof item.id === "number" ? item.id : null)
     setFormInitialDate(null)
     setIsFormOpen(true)

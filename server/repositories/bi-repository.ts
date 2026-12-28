@@ -578,9 +578,9 @@ export class BiRepository extends BaseRepository {
            UNION ALL
            SELECT 'event'::text,
                   e.id,
-                  e.title,
-                  e.description,
-                  e.location,
+                  CASE WHEN e.hide_title THEN 'Ocupado' ELSE e.title END,
+                  CASE WHEN e.hide_title THEN NULL ELSE e.description END,
+                  CASE WHEN e.hide_title THEN NULL ELSE e.location END,
                   u.name,
                   CASE WHEN e.all_day THEN to_char(e.start_at, 'YYYY-MM-DD"T"00:00')
                        ELSE to_char(timezone($4, e.start_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI') END,
@@ -764,7 +764,7 @@ export class BiRepository extends BaseRepository {
                         WHERE sa.deal_id = p.id AND sa.type = 'schedule'
                           AND sa.scheduled_datetime > (now() AT TIME ZONE 'UTC')
                        UNION ALL
-                       SELECT 'event', ce.title,
+                       SELECT 'event', CASE WHEN ce.hide_title THEN 'Ocupado' ELSE ce.title END,
                               CASE WHEN ce.all_day THEN ce.start_at
                                    ELSE timezone($4, ce.start_at AT TIME ZONE 'UTC') END,
                               COALESCE(ce.all_day, false)

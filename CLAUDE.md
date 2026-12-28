@@ -200,6 +200,15 @@ Testes: `server/__tests__/services/bi-service.test.ts`.
 
 ---
 
+## Agenda: disponibilidade e privacidade
+
+- `GET /api/calendar/availability?date&timezone` — o que ocupa o dia de cada colega ativo da conta (compromissos + agendamentos com cliente, 1h quando sem hora final). Não inclui Google Agenda. Tela: `src/components/colleague-availability.tsx`, dentro do `event-form.tsx`.
+- `calendar_events.hide_title`: `true` = colegas e gestor veem só "Ocupado"; `false` = nome à vista; `NULL` = anterior à escolha (só o admin vê o nome). Regra em `server/utils/calendar-visibility.ts`; o nome oculto nunca sai do servidor. Toda consulta nova que mostre `calendar_events.title` precisa respeitar isso (o BI já respeita).
+- Abrir/alterar/apagar compromisso: só o dono, ou o admin se o nome não estiver oculto.
+- `calendar_events` guarda hora local; `appointments.scheduled_datetime` guarda UTC.
+
+---
+
 ## Integração Google Calendar
 
 Sincronização **unidirecional** Google Calendar → BRM. Cada corretor conecta a
@@ -470,7 +479,6 @@ ring cortado. Sempre aplique em forms novos.
 ## Pending / Próximas melhorias
 
 - Status dos negócios na lista de **Negócios sem Follow-up** mostrando valores internos (ex: `service_warm`) — precisa aplicar tradução i18n
-- Coluna `propertyName` na lista de **Negócios sem Follow-up** precisa tradução
 - Testes unitários desatualizados após refatoração de deals
 - Script de inicialização automática (`.bat` / `.sh`) para subir todos os servidores de uma vez (já existem `start-brm.bat` / `stop-brm.bat` no diretório — verificar se atendem)
 
