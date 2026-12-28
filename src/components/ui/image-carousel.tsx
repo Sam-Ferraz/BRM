@@ -194,6 +194,39 @@ export function FullscreenCarousel({
     }
   }, [emblaApi, initialIndex, open])
 
+  // Navegação por teclado — numa apresentação o corretor avança pelo teclado
+  // ou por um controle remoto (que manda PageUp/PageDown), sem tirar a foto
+  // da tela pra mirar nas setas. Esc continua com o Radix, que fecha o dialog.
+  useEffect(() => {
+    if (!open || !emblaApi) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      switch (event.key) {
+        case 'ArrowLeft':
+        case 'PageUp':
+          event.preventDefault()
+          emblaApi.scrollPrev()
+          break
+        case 'ArrowRight':
+        case 'PageDown':
+        case ' ':
+          // preventDefault impede que o Espaço "clique" o botão focado
+          event.preventDefault()
+          emblaApi.scrollNext()
+          break
+        case 'Home':
+          event.preventDefault()
+          emblaApi.scrollTo(0)
+          break
+        case 'End':
+          event.preventDefault()
+          emblaApi.scrollTo(images.length - 1)
+          break
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, emblaApi, images.length])
+
   // Pede ao navegador a tela cheia real (cobre a barra de tarefas do SO).
   // Disparado pela interação do usuário ao abrir a apresentação.
   useEffect(() => {
@@ -218,10 +251,17 @@ export function FullscreenCarousel({
           esse gap empurrava o conteúdo pra baixo dentro do dialog, reduzindo
           o espaço disponível pra imagem e criando a impressão de corte. */}
       <DialogContent
-        className="!max-w-none w-screen h-screen p-0 !gap-0 bg-black border-0 rounded-none sm:rounded-none"
+        className="!max-w-none w-screen h-screen p-0 !gap-0 bg-black border-0 rounded-none sm:rounded-none overflow-hidden"
         style={{ width: '100vw', height: '100vh', maxWidth: 'none' }}
       >
-        <div className="relative h-full w-full flex flex-col">
+        {/* A altura vem de dvh, NÃO de h-full. O DialogContent base é um grid
+            de linha automática (ui/dialog.tsx): a linha cresce junto com o
+            conteúdo, então o height:100% daqui não tinha contra o que resolver
+            e a foto assumia a altura natural dela. O container inteiro ia a
+            ~1600px numa janela de 551px, jogando as setas e as miniaturas pra
+            fora da tela — sem rolagem possível, porque o dialog é fixed.
+            Medir no DOM foi o que mostrou isso: setas em top 774px. */}
+        <div className="relative w-full flex flex-col overflow-hidden" style={{ height: '100dvh' }}>
           {/* Close button */}
           <Button
             variant="ghost"
@@ -266,16 +306,18 @@ export function FullscreenCarousel({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 backdrop-blur-sm bg-black/30 rounded-full h-12 w-12 sm:h-14 sm:w-14 transition-all duration-200 hover:scale-110"
+                className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 text-white hover:bg-white/20 backdrop-blur-sm bg-black/40 rounded-full h-12 w-12 sm:h-14 sm:w-14 transition-all duration-200 hover:scale-110"
                 onClick={() => emblaApi?.scrollPrev()}
+                title="Foto anterior (←)"
               >
                 <ChevronLeft className="h-6 w-6 sm:h-7 sm:w-7" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 backdrop-blur-sm bg-black/30 rounded-full h-12 w-12 sm:h-14 sm:w-14 transition-all duration-200 hover:scale-110"
+                className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 text-white hover:bg-white/20 backdrop-blur-sm bg-black/40 rounded-full h-12 w-12 sm:h-14 sm:w-14 transition-all duration-200 hover:scale-110"
                 onClick={() => emblaApi?.scrollNext()}
+                title="Próxima foto (→)"
               >
                 <ChevronRight className="h-6 w-6 sm:h-7 sm:w-7" />
               </Button>
@@ -284,7 +326,7 @@ export function FullscreenCarousel({
 
           {/* Bottom thumbnails */}
           {images.length > 1 && (
-            <div className="p-2 sm:p-4 bg-gradient-to-t from-black/90 to-transparent backdrop-blur-sm">
+            <div className="shrink-0 p-2 sm:p-4 bg-gradient-to-t from-black/90 to-transparent backdrop-blur-sm">
               <div className="flex gap-2 sm:gap-3 justify-center overflow-x-auto max-w-full scrollbar-hide">
                 {images.map((image, index) => (
                   <button
