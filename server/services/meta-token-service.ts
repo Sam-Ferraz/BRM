@@ -32,6 +32,13 @@ export interface DebugTokenInfo {
   expires_at: number    // unix seconds; 0 = nunca expira
   scopes?: string[]
   user_id?: string
+  /**
+   * Permissoes com ESCOPO POR ALVO. É a parte que o Login for Business usa:
+   * `target_ids` traz os IDs das Paginas que a pessoa marcou no dialogo do
+   * Facebook. Essa lista chega mesmo quando /me/accounts volta vazio, e por
+   * isso e a fonte mais confiavel pra descobrir o que foi autorizado.
+   */
+  granular_scopes?: { scope: string; target_ids?: string[] }[]
 }
 
 export interface PageTokenEntry {
@@ -90,6 +97,12 @@ export interface AuthorizationSummary {
    * verdade. Lista preenchida == nao da pra concluir nada das listas.
    */
   graphErrors?: string[]
+  /**
+   * granular_scopes cru do debug_token: escopo -> alvos autorizados. É a
+   * evidencia que separa "a pessoa nao marcou Pagina nenhuma no dialogo" de
+   * "marcou, e o Facebook simplesmente nao devolve em /me/accounts".
+   */
+  granularScopes?: { scope: string; target_ids?: string[] }[]
 }
 
 export class MetaTokenService {
@@ -115,6 +128,7 @@ export class MetaTokenService {
       expires_at: typeof d.expires_at === 'number' ? d.expires_at : 0,
       scopes: Array.isArray(d.scopes) ? d.scopes : undefined,
       user_id: d.user_id,
+      granular_scopes: Array.isArray(d.granular_scopes) ? d.granular_scopes : undefined,
     }
   }
 
@@ -160,15 +174,20 @@ export class MetaTokenService {
    *
    * Dedupe por page id: a mesma Pagina pode vir pelas duas fontes.
    */
-  async listPagesWithTokens(userToken: string): Promise<PageTokenEntry[]> {
+  async listPagesWithTokens(
+    userToken: string,
+    appId?: string,
+    appSecret?: string,
+  ): Promise<PageTokenEntry[]> {
     const porId = new Map<string, PageTokenEntry>()
 
+    // Fonte 1 — /me/accounts. Unica que pode derrubar o fluxo: se ela falhar
+    // por token invalido, nao ha o que salvar mesmo.
     for (const entry of await this.listDirectPages(userToken)) {
       if (entry.access_token) porId.set(entry.id, entry)
     }
 
-    // O BM e complemento, nunca pre-requisito: se essa descoberta falhar, as
-    // Paginas diretas que ja achamos continuam valendo. Por isso o catch.
+    // Fonte 2 — Gerenciador de Negocios. Complemento, nunca pre-requisito.
     try {
       const { pages } = await this.listBusinessPages(userToken)
       for (const p of pages) {
@@ -187,7 +206,77 @@ export class MetaTokenService {
       )
     }
 
+    // Fonte 3 — granular_scopes do proprio token. Idem complemento.
+    if (appId && appSecret) {
+      try {
+        for (const entry of await this.listGranularScopePages(userToken, appId, appSecret)) {
+          if (!porId.has(entry.id)) porId.set(entry.id, entry)
+        }
+      } catch (err) {
+        console.warn(
+          '[Meta] Descoberta de Paginas via granular_scopes falhou:',
+          err instanceof Error ? err.message : err,
+        )
+      }
+    }
+
     return [...porId.values()]
+  }
+
+  /**
+   * Paginas que a pessoa marcou no dialogo, lidas do PROPRIO TOKEN.
+   *
+   * Por que essa fonte existe: no Login for Business o Facebook entrega o
+   * acesso "granular", preso a alvos especificos. A Pagina autorizada fica em
+   * granular_scopes[].target_ids do debug_token — e pode NAO aparecer nem em
+   * /me/accounts nem no Gerenciador de Negocios. Foi o que aconteceu em
+   * 28/12/2026: seis permissoes concedidas, as duas listas vazias.
+   *
+   * Com o id em maos, GET /{page-id}?fields=access_token devolve o Page Access
+   * Token permanente (permanente porque o user token ja e long-lived).
+   *
+   * debug_token exige App Access Token — por isso appId/appSecret aqui.
+   */
+  async listGranularScopePages(
+    userToken: string,
+    appId: string,
+    appSecret: string,
+  ): Promise<PageTokenEntry[]> {
+    const info = await this.debugToken(userToken, appId, appSecret)
+
+    // Dedupe: a mesma Pagina costuma aparecer em varios escopos
+    // (pages_show_list, leads_retrieval, pages_manage_metadata...).
+    const ids = new Set<string>()
+    for (const gs of info.granular_scopes ?? []) {
+      for (const id of gs.target_ids ?? []) ids.add(id)
+    }
+    if (ids.size === 0) return []
+
+    const auth = { Authorization: `Bearer ${userToken}` }
+    const erros: string[] = []
+    const encontradas: PageTokenEntry[] = []
+
+    for (const id of ids) {
+      const pagina = await this.fetchJson<{ id?: string; name?: string; access_token?: string }>(
+        `${GRAPH_BASE}/${id}?fields=id,name,access_token`,
+        auth,
+        `granular/${id}`,
+        erros,
+      )
+      // target_ids pode trazer id que nao e Pagina (negocio, conta de anuncio).
+      // Sem access_token nao serve pro webhook, entao e descartado aqui.
+      if (!pagina?.id || !pagina.access_token) continue
+      encontradas.push({
+        id: pagina.id,
+        name: pagina.name ?? pagina.id,
+        access_token: pagina.access_token,
+      })
+    }
+
+    if (erros.length > 0) {
+      console.warn('[Meta] granular_scopes: alvos que nao resolveram:', erros)
+    }
+    return encontradas
   }
 
   /**
@@ -288,7 +377,11 @@ export class MetaTokenService {
    *
    * NUNCA registra token — só id/nome do usuário e os NOMES das permissões.
    */
-  async describeAuthorization(userToken: string): Promise<AuthorizationSummary> {
+  async describeAuthorization(
+    userToken: string,
+    appId?: string,
+    appSecret?: string,
+  ): Promise<AuthorizationSummary> {
     const summary: AuthorizationSummary = { granted: [], declined: [] }
     const auth = { Authorization: `Bearer ${userToken}` }
 
@@ -348,6 +441,19 @@ export class MetaTokenService {
       graphErrors.push(...errors)
     } catch (err) {
       graphErrors.push(`me/businesses: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    // granular_scopes — a evidencia mais importante do diagnostico. Se aqui
+    // vier target_id e as duas listas acima estiverem vazias, a Pagina EXISTE
+    // e foi autorizada; o problema e so que o Facebook nao a entrega pelos
+    // caminhos normais do Login for Business.
+    if (appId && appSecret) {
+      try {
+        const info = await this.debugToken(userToken, appId, appSecret)
+        summary.granularScopes = info.granular_scopes ?? []
+      } catch (err) {
+        graphErrors.push(`debug_token: ${err instanceof Error ? err.message : String(err)}`)
+      }
     }
 
     summary.graphErrors = graphErrors
@@ -411,7 +517,7 @@ export class MetaTokenService {
     }
 
     // 5. Lista pages disponíveis (cada uma com Page Token PERMANENTE)
-    const pages = await this.listPagesWithTokens(longLivedUserToken)
+    const pages = await this.listPagesWithTokens(longLivedUserToken, appId, appSecret)
     if (pages.length === 0) {
       throw new Error(
         'O User Token não deu acesso a nenhuma Page. Verifica se você foi adicionado como admin da Page do cliente e se as permissões pages_show_list/pages_manage_metadata/leads_retrieval foram concedidas.'

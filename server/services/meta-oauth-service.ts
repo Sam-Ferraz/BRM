@@ -189,7 +189,7 @@ export class MetaOAuthService {
       this.getAppSecret()
     )
 
-    const pages = await this.tokenService.listPagesWithTokens(longToken)
+    const pages = await this.tokenService.listPagesWithTokens(longToken, this.getAppId(), this.getAppSecret())
     if (pages.length === 0) {
       throw new Error(await this.explainNoPages(longToken))
     }
@@ -240,7 +240,7 @@ export class MetaOAuthService {
    * O log guarda quem autorizou e o que foi concedido — sem token nenhum.
    */
   private async explainNoPages(userToken: string): Promise<string> {
-    const diag = await this.tokenService.describeAuthorization(userToken)
+    const diag = await this.tokenService.describeAuthorization(userToken, this.getAppId(), this.getAppSecret())
 
     console.warn('[Meta] nenhuma Página utilizável na conexão:', {
       fb_user_id: diag.user_id ?? '(desconhecido)',
@@ -254,9 +254,28 @@ export class MetaOAuthService {
       // Lista vazia aqui == as listas acima sao a verdade. Preenchida == as
       // listas acima nao provam nada, o Graph e que recusou.
       erros_graph: diag.graphErrors ?? [],
+      // A evidência decisiva: se vier alvo aqui, a Página FOI autorizada e o
+      // problema é de entrega, não de permissão nem de cargo.
+      granular_scopes: JSON.stringify(diag.granularScopes ?? []),
     })
 
     const quem = diag.user_name ? ` (${diag.user_name})` : ''
+
+    // Caso 5 — o token carrega alvo autorizado, mas nenhuma das três fontes
+    // conseguiu resolver aquele id numa Página com token. Aqui o cliente não
+    // tem o que fazer: é configuração do App BRM (Login for Business sem os
+    // ativos certos na configuração, ou permissão sem Acesso Avançado).
+    const alvos = new Set<string>()
+    for (const gs of diag.granularScopes ?? []) {
+      for (const id of gs.target_ids ?? []) alvos.add(id)
+    }
+    if (alvos.size > 0) {
+      return (
+        `A conta usada${quem} autorizou ${alvos.size} ativo(s) no Facebook, mas o Facebook não ` +
+        'entregou o acesso de nenhuma Página para o BRM. Isso é configuração do app do BRM, ' +
+        'não da sua conta — repetir a conexão não resolve. Fale com o suporte do BRM.'
+      )
+    }
 
     if (!diag.granted.includes('pages_show_list')) {
       return (
@@ -329,7 +348,7 @@ export class MetaOAuthService {
     if (!pending) {
       throw new Error('Autorização expirada. Clique em "Conectar com Facebook" novamente.')
     }
-    const pages = await this.tokenService.listPagesWithTokens(pending)
+    const pages = await this.tokenService.listPagesWithTokens(pending, this.getAppId(), this.getAppSecret())
     return pages.map((p) => ({ id: p.id, name: p.name }))
   }
 
@@ -352,7 +371,7 @@ export class MetaOAuthService {
       throw new Error('Autorização expirada. Clique em "Conectar com Facebook" novamente.')
     }
 
-    const pages = await this.tokenService.listPagesWithTokens(pendingToken)
+    const pages = await this.tokenService.listPagesWithTokens(pendingToken, this.getAppId(), this.getAppSecret())
     const page = pages.find((p) => p.id === pageId)
     if (!page) {
       throw new Error('Essa Página não está mais disponível na sua autorização do Facebook.')
