@@ -247,9 +247,13 @@ export class MetaOAuthService {
       fb_user_name: diag.user_name ?? '(desconhecido)',
       granted: diag.granted,
       declined: diag.declined,
+      paginas_diretas: diag.directPagesCount ?? '(nao medido)',
       negocios: diag.businesses?.map((b) => b.name ?? b.id) ?? [],
       paginas_bm_com_token: diag.businessPagesWithToken ?? [],
       paginas_bm_sem_token: diag.businessPagesWithoutToken ?? [],
+      // Lista vazia aqui == as listas acima sao a verdade. Preenchida == as
+      // listas acima nao provam nada, o Graph e que recusou.
+      erros_graph: diag.graphErrors ?? [],
     })
 
     const quem = diag.user_name ? ` (${diag.user_name})` : ''

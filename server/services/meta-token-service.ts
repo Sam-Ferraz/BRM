@@ -50,6 +50,13 @@ export interface PageTokenEntry {
 interface BusinessDiscovery {
   businesses: { id: string; name?: string }[]
   pages: { id: string; name?: string; access_token?: string; tasks?: string[] }[]
+  /**
+   * Falhas do Graph que foram toleradas pra nao derrubar o fluxo. SEM isso,
+   * "nao tem negocio" e "a chamada quebrou" viram a MESMA lista vazia — e as
+   * duas pedem acoes opostas do cliente. Em 28/12/2026 essa ambiguidade
+   * custou um ciclo inteiro de deploy pra ser percebida.
+   */
+  errors: string[]
 }
 
 /**
@@ -75,6 +82,14 @@ export interface AuthorizationSummary {
   businessPagesWithToken?: string[]
   /** Paginas vistas via BM SEM token — existem, mas falta cargo na Pagina. */
   businessPagesWithoutToken?: string[]
+  /** Quantas Paginas o /me/accounts devolveu cru (antes de qualquer filtro). */
+  directPagesCount?: number
+  /**
+   * Toda falha de chamada ao Graph durante o diagnostico, com status e corpo.
+   * Lista vazia aqui == as chamadas funcionaram e as listas acima sao a
+   * verdade. Lista preenchida == nao da pra concluir nada das listas.
+   */
+  graphErrors?: string[]
 }
 
 export class MetaTokenService {
@@ -204,12 +219,14 @@ export class MetaTokenService {
    */
   private async listBusinessPages(userToken: string): Promise<BusinessDiscovery> {
     const auth = { Authorization: `Bearer ${userToken}` }
-    const resultado: BusinessDiscovery = { businesses: [], pages: [] }
+    const resultado: BusinessDiscovery = { businesses: [], pages: [], errors: [] }
     const vistas = new Set<string>()
 
     const negocios = await this.fetchJson<{ data?: { id: string; name?: string }[] }>(
       `${GRAPH_BASE}/me/businesses?fields=id,name`,
       auth,
+      'me/businesses',
+      resultado.errors,
     )
     for (const negocio of negocios?.data ?? []) {
       if (!negocio?.id) continue
@@ -218,6 +235,8 @@ export class MetaTokenService {
         const pagina = await this.fetchJson<{ data?: BusinessDiscovery['pages'] }>(
           `${GRAPH_BASE}/${negocio.id}/${borda}?fields=id,name,access_token,tasks`,
           auth,
+          `${negocio.id}/${borda}`,
+          resultado.errors,
         )
         for (const p of pagina?.data ?? []) {
           // Mesma Pagina pode vir por owned_pages de um negocio e client_pages
@@ -232,13 +251,30 @@ export class MetaTokenService {
     return resultado
   }
 
-  /** GET que devolve null em vez de explodir — usado onde a falha e tolerada. */
-  private async fetchJson<T>(url: string, auth: Record<string, string>): Promise<T | null> {
+  /**
+   * GET que devolve null em vez de explodir — usado onde a falha e tolerada.
+   *
+   * Tolerada NAO quer dizer invisivel: todo erro vai pro array `erros` com
+   * status e corpo, pra quem le o log saber que a lista vazia veio de uma
+   * falha e nao de "nao existe". O token viaja no header, entao a URL e o
+   * corpo do erro podem ir pro log sem vazar credencial.
+   */
+  private async fetchJson<T>(
+    url: string,
+    auth: Record<string, string>,
+    rotulo: string,
+    erros: string[],
+  ): Promise<T | null> {
     try {
       const res = await fetch(url, { headers: auth })
-      if (!res.ok) return null
+      if (!res.ok) {
+        const corpo = await res.text().catch(() => '')
+        erros.push(`${rotulo}: HTTP ${res.status} ${corpo.slice(0, 300)}`)
+        return null
+      }
       return (await res.json()) as T
-    } catch {
+    } catch (err) {
+      erros.push(`${rotulo}: ${err instanceof Error ? err.message : String(err)}`)
       return null
     }
   }
@@ -287,8 +323,21 @@ export class MetaTokenService {
     // "nenhuma Pagina" em instrucao acionavel: sem negocio nenhum é um
     // problema; negocio com Pagina que voltou SEM token é outro, e a saida
     // pra ele é dar cargo na Pagina, não repetir a conexão.
+    const graphErrors: string[] = []
+
+    // Repete o /me/accounts só pra CONTAR. Parece redundante com a chamada que
+    // já falhou lá atrás, mas não é: lá o erro virou exceção e se perdeu; aqui
+    // ele fica registrado com status e corpo. Sem isso não dá pra separar
+    // "a conta não administra Página" de "o Graph recusou a chamada".
     try {
-      const { businesses, pages } = await this.listBusinessPages(userToken)
+      const diretas = await this.listDirectPages(userToken)
+      summary.directPagesCount = diretas.length
+    } catch (err) {
+      graphErrors.push(`me/accounts: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    try {
+      const { businesses, pages, errors } = await this.listBusinessPages(userToken)
       summary.businesses = businesses
       summary.businessPagesWithToken = pages
         .filter((p) => p.access_token)
@@ -296,9 +345,12 @@ export class MetaTokenService {
       summary.businessPagesWithoutToken = pages
         .filter((p) => !p.access_token)
         .map((p) => p.name ?? p.id)
-    } catch {
-      // idem — diagnóstico nunca pode piorar o erro original
+      graphErrors.push(...errors)
+    } catch (err) {
+      graphErrors.push(`me/businesses: ${err instanceof Error ? err.message : String(err)}`)
     }
+
+    summary.graphErrors = graphErrors
 
     return summary
   }
