@@ -753,6 +753,7 @@ export default function DealsPage() {
                   setTransferringDeal(deal)
                   setTransferOpen(true)
                 }}
+                onDeleted={() => { void fetchDeals() }}
               />
             ) : (
               <Table>

@@ -753,6 +753,28 @@ export interface ConversationWithDetails extends Conversation {
   last_message_direction?: 'inbound' | 'outbound' | null
   /** So no detalhe da conversa: contato tem ao menos 1 negócio na conta */
   has_deal?: boolean
+  /**
+   * Os negócios em funil deste contato. Só no detalhe da conversa — existe
+   * pra tela poder AGIR sobre o negócio (excluir), não só mostrar o selo.
+   */
+  deals?: ConversationDeal[]
+}
+
+export interface ConversationDeal {
+  id: number
+  client: string
+  status: string
+  gsv: string | null
+}
+
+/** O que some junto quando um Negócio é apagado (GET /deals/:id/delete-impact). */
+export interface DealDeleteImpact {
+  propostas: number
+  vendas: number
+  contratos: number
+  etiquetas: number
+  atendimentos: number
+  eventosAgenda: number
 }
 
 // ---------------------------------------------------------------------------
@@ -967,6 +989,15 @@ export const api = {
 
     update: async (id: number, data: Partial<Deal>): Promise<Deal> => {
       return apiClient.put<Deal>(`/deals/${id}`, data)
+    },
+
+    /**
+     * O que será destruído se o Negócio for apagado. A tela chama ANTES de
+     * abrir a confirmação — o DELETE cascateia em propostas, vendas e
+     * contratos, então a confirmação precisa dizer o estrago.
+     */
+    getDeleteImpact: async (id: number): Promise<DealDeleteImpact> => {
+      return apiClient.get<DealDeleteImpact>(`/deals/${id}/delete-impact`)
     },
 
     delete: async (id: number): Promise<{ success: boolean }> => {

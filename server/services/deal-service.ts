@@ -58,6 +58,17 @@ export class DealService {
     }
   }
 
+  /**
+   * O que some junto se o negócio for apagado. A tela usa pra confirmação
+   * dizer o estrago em vez de um "tem certeza?" genérico — ver o comentário
+   * de countDeleteImpact no repositório.
+   */
+  async getDeleteImpact(accountId: number, id: number) {
+    const impacto = await this.dealRepository.countDeleteImpact(accountId, id)
+    if (!impacto) throw new Error('Deal not found')
+    return impacto
+  }
+
   async deleteDeal(accountId: number, id: number): Promise<{ success: boolean }> {
     try {
       const deleted = await this.dealRepository.delete(accountId, id)

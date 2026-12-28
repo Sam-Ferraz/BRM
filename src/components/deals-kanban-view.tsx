@@ -10,9 +10,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import { Pencil, ChevronDown, User, Package, Inbox, Clock, ArrowRightLeft } from "lucide-react"
+import { Pencil, ChevronDown, User, Package, Inbox, Clock, ArrowRightLeft, Trash2 } from "lucide-react"
 import { api, type Deal, type DealLabel, type LeadWithDetails } from "@/lib/api-client"
 import { useAccount } from "@/hooks/use-account"
+import { DeleteDealDialog } from "@/components/delete-deal-dialog"
 
 /**
  * DealsKanbanView — visualização em colunas dos Negócios agrupados por fase.
@@ -150,11 +151,20 @@ interface DealsKanbanViewProps {
   onStatusChange: (dealId: number, newStatus: Deal["status"]) => Promise<void>
   /** Abre o diálogo de transferência (fluxo SDR → corretor). */
   onTransfer?: (deal: Deal) => void
+  /**
+   * Avisa que um Negócio foi excluído, pra a página recarregar a lista.
+   * A confirmação em si é do Kanban (DeleteDealDialog) — a página só
+   * precisa saber que a lista mudou.
+   */
+  onDeleted?: (dealId: number) => void
 }
 
-export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange, onTransfer }: DealsKanbanViewProps) {
+export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange, onTransfer, onDeleted }: DealsKanbanViewProps) {
   const { t } = useTranslation()
   const { account, updateConfig } = useAccount()
+
+  // Negocio que o usuario pediu pra excluir — abre o DeleteDealDialog.
+  const [dealParaExcluir, setDealParaExcluir] = useState<Deal | null>(null)
 
   // Lookup de onde cada deal foi "colocado" via drag numa coluna extra.
   // Estrutura: { [deal_id]: extra_column_id }. Deal sem placement cai na
@@ -574,6 +584,7 @@ export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange, onT
                       onEdit={() => onEdit(deal)}
                       onMoveTo={(targetPhase) => handleManualStatusChange(deal, targetPhase)}
                       onTransfer={onTransfer ? () => onTransfer(deal) : undefined}
+                      onDelete={() => setDealParaExcluir(deal)}
                       needsCadence={cadenceSet.has(deal.id)}
                       labels={labelsByDeal.get(deal.id) || []}
                     />
@@ -584,6 +595,16 @@ export function DealsKanbanView({ deals, leads = [], onEdit, onStatusChange, onT
           )
         })}
       </div>
+
+      <DeleteDealDialog
+        dealId={dealParaExcluir?.id ?? null}
+        dealName={dealParaExcluir?.client}
+        open={dealParaExcluir !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) setDealParaExcluir(null)
+        }}
+        onDeleted={(id) => onDeleted?.(id)}
+      />
     </div>
   )
 }
@@ -655,11 +676,13 @@ interface DealCardProps {
   onEdit: () => void
   onMoveTo: (phase: PhaseColumn) => void
   onTransfer?: () => void
+  /** Abre a confirmação de exclusão (o dialog vive no DealsKanbanView). */
+  onDelete?: () => void
   needsCadence?: boolean
   labels?: DealLabel[]
 }
 
-function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, onTransfer, needsCadence, labels = [] }: DealCardProps) {
+function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, onTransfer, onDelete, needsCadence, labels = [] }: DealCardProps) {
   // Origem: lead vs manual (heurística — se tem lead_id no futuro, usar aquilo)
   const fromLead = deal.client_origin === "online_lead"
   const diasNaEtapa = daysInStage(deal)
@@ -716,6 +739,16 @@ function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, 
                 {p.label}
               </DropdownMenuItem>
             ))}
+            {/* Destrutivo no fim e separado do resto — e o item que nao tem volta. */}
+            {onDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onDelete} className="text-red-600 focus:text-red-600">
+                  <Trash2 className="w-3.5 h-3.5 mr-2" />
+                  Excluir negócio
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

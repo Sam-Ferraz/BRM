@@ -54,6 +54,109 @@ export class DealRepository extends BaseRepository {
     }
   }
 
+  /**
+   * Os negocios em funil daquele contato — mesma regra de match do
+   * hasDealInPipelineForContact, so que devolvendo quem sao em vez de um
+   * booleano. Existe pra tela de conversa poder AGIR sobre o negocio
+   * (hoje: excluir), e nao so mostrar o selo.
+   *
+   * Devolve lista porque o match por telefone/nome pode pegar mais de um:
+   * nada impede o mesmo cliente ter dois negocios em funis diferentes.
+   * Quem chama decide o que fazer com isso — a UI pergunta qual.
+   */
+  async findDealsInPipelineForContact(
+    accountId: number,
+    contactPhone: string,
+    contactName?: string | null,
+  ): Promise<Array<{ id: number; client: string; status: string; gsv: string | null }>> {
+    const client = await this.getClient()
+    try {
+      const digits = (contactPhone || '').replace(/\D/g, '')
+      const variants: string[] = [digits]
+      if (digits.length === 13 && digits.startsWith('55')) {
+        variants.push(digits.slice(0, 4) + digits.slice(5))
+      } else if (digits.length === 12 && digits.startsWith('55')) {
+        variants.push(digits.slice(0, 4) + '9' + digits.slice(4))
+      }
+      const nameNormalized = (contactName || '').trim().toLowerCase()
+      const result = await client.query(
+        `SELECT d.id, d.client, d.status, d.gsv FROM deals d
+         WHERE d.account_id = $1
+           AND d.pipeline_id IS NOT NULL
+           AND (
+             (d.client_phone IS NOT NULL AND d.client_phone <> ''
+              AND REGEXP_REPLACE(d.client_phone, '[^0-9]', '', 'g') = ANY($2::text[]))
+             OR ($3 <> '' AND LOWER(TRIM(d.client)) = $3)
+           )
+         ORDER BY d.created_at DESC`,
+        [accountId, variants, nameNormalized],
+      )
+      return result.rows
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
+  /**
+   * O que SOME junto se este negocio for apagado.
+   *
+   * Existe porque o DELETE em deals cascateia: propostas, VENDAS, contratos,
+   * etiquetas e historico de transferencia vao embora com ele, sem aviso do
+   * banco. Atendimentos, eventos de agenda e leads so perdem o vinculo
+   * (ON DELETE SET NULL) e continuam existindo.
+   *
+   * A UI usa isso pra confirmacao dizer o que vai ser destruido em vez de um
+   * "tem certeza?" generico. Apagar um negocio fechado sem avisar que a venda
+   * vai junto seria apagar historico financeiro em silencio.
+   */
+  async countDeleteImpact(
+    accountId: number,
+    id: number,
+  ): Promise<{
+    propostas: number
+    vendas: number
+    contratos: number
+    etiquetas: number
+    atendimentos: number
+    eventosAgenda: number
+  } | null> {
+    const client = await this.getClient()
+    try {
+      // Confere tenancy ANTES de contar: negocio de outra conta nao existe
+      // pra quem perguntou, e nao pode nem vazar contagem.
+      const dono = await client.query(
+        'SELECT 1 FROM deals WHERE id = $1 AND account_id = $2',
+        [id, accountId],
+      )
+      if (dono.rows.length === 0) return null
+
+      const r = await client.query(
+        `SELECT
+           (SELECT COUNT(*) FROM proposals       WHERE deal_id = $1) AS propostas,
+           (SELECT COUNT(*) FROM sales           WHERE deal_id = $1) AS vendas,
+           (SELECT COUNT(*) FROM contracts       WHERE deal_id = $1) AS contratos,
+           -- deal_labels e o CATALOGO de etiquetas da conta; o vinculo com o
+           -- negocio vive em deal_label_assignments. Contar no catalogo daria
+           -- erro de coluna inexistente.
+           (SELECT COUNT(*) FROM deal_label_assignments WHERE deal_id = $1) AS etiquetas,
+           (SELECT COUNT(*) FROM appointments    WHERE deal_id = $1) AS atendimentos,
+           (SELECT COUNT(*) FROM calendar_events WHERE deal_id = $1) AS eventos_agenda`,
+        [id],
+      )
+      const row = r.rows[0]
+      return {
+        propostas: Number(row.propostas),
+        vendas: Number(row.vendas),
+        contratos: Number(row.contratos),
+        etiquetas: Number(row.etiquetas),
+        atendimentos: Number(row.atendimentos),
+        eventosAgenda: Number(row.eventos_agenda),
+      }
+    } finally {
+      this.releaseClient(client)
+    }
+  }
+
   async findAll(accountId: number, filters: QueryFilters = {}, userId?: number): Promise<Deal[]> {
     const client = await this.getClient()
     try {

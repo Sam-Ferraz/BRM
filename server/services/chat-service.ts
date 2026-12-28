@@ -115,14 +115,20 @@ export class ChatService {
     // FUNIL (regra de 2026-12-15). A paridade e o ponto do selo: se ele
     // acendesse pra negocio solto, o corretor veria o selo e esperaria o
     // atendimento aparecer no grafico, e ele nao apareceria.
-    const has_deal = this.dealRepository
-      ? await this.dealRepository.hasDealInPipelineForContact(
+    //
+    // Busca a LISTA em vez do booleano: o selo só precisava de sim/não, mas a
+    // tela também precisa agir sobre o negócio (excluir), e pra isso precisa
+    // do id. has_deal passa a ser derivado — uma consulta só, sem duplicar a
+    // regra de match em dois lugares que podem divergir.
+    const deals = this.dealRepository
+      ? await this.dealRepository.findDealsInPipelineForContact(
           accountId,
           refreshed.contact_phone,
           refreshed.client_name || refreshed.contact_name,
         )
       : undefined
-    return { conversation: { ...refreshed, has_deal }, messages }
+    const has_deal = deals ? deals.length > 0 : undefined
+    return { conversation: { ...refreshed, has_deal, deals }, messages }
   }
 
   /**

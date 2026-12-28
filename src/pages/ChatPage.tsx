@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
+  DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -56,12 +57,14 @@ import {
 } from "lucide-react"
 import {
   api,
+  type ConversationDeal,
   type ConversationWithDetails,
   type Message,
   type WhatsAppSession,
   type WhatsAppProviderState,
   CALL_MEDIA_TYPES,
 } from "@/lib/api-client"
+import { DeleteDealDialog } from "@/components/delete-deal-dialog"
 import { useAuth } from "@/hooks/use-auth"
 import { useToast } from "@/hooks/use-toast"
 import { useBottomNavPreference } from "@/hooks/use-bottom-nav-preference"
@@ -111,6 +114,8 @@ export default function ChatPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [currentConversation, setCurrentConversation] = useState<ConversationWithDetails | null>(null)
+  // Negocio que o usuario pediu pra excluir pelo menu do cabecalho da conversa.
+  const [dealParaExcluir, setDealParaExcluir] = useState<ConversationDeal | null>(null)
   const [draft, setDraft] = useState("")
   const [sending, setSending] = useState(false)
 
@@ -186,7 +191,11 @@ export default function ChatPage() {
         // Resposta atrasada: o usuario ja voltou ou abriu outra conversa.
         if (selectedIdRef.current !== id) return
         setCurrentConversation((prev) => {
-          if (prev?.id === result.conversation.id && prev.last_message_at === result.conversation.last_message_at && prev.unread_count === result.conversation.unread_count && prev.has_deal === result.conversation.has_deal) {
+          // Os ids dos negocios entram na comparacao porque has_deal sozinho
+          // nao muda quando o contato tem 2 negocios e um e excluido — o menu
+          // do cabecalho continuaria oferecendo um negocio que ja nao existe.
+          const idsDeals = (c?: ConversationWithDetails) => (c?.deals || []).map((d) => d.id).join(',')
+          if (prev?.id === result.conversation.id && prev.last_message_at === result.conversation.last_message_at && prev.unread_count === result.conversation.unread_count && prev.has_deal === result.conversation.has_deal && idsDeals(prev) === idsDeals(result.conversation)) {
             return prev
           }
           return result.conversation
@@ -1085,6 +1094,37 @@ export default function ChatPage() {
                         {t(currentConversation.has_deal ? "hasDeal" : "hasNoDeal")}
                       </Badge>
                     )}
+                    {/* Acoes sobre o negocio do contato. So aparece quando ha
+                        negocio em funil — sem isso o menu ficaria vazio. */}
+                    {(currentConversation.deals?.length ?? 0) > 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            className="shrink-0 p-1 rounded hover:bg-muted transition-colors"
+                            aria-label="Ações do negócio"
+                          >
+                            <MoreVertical className="w-4 h-4 text-muted-foreground" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-60">
+                          <DropdownMenuLabel className="text-xs">Negócio</DropdownMenuLabel>
+                          {currentConversation.deals!.map((d) => (
+                            <DropdownMenuItem
+                              key={d.id}
+                              onClick={() => setDealParaExcluir(d)}
+                              className="text-red-600 focus:text-red-600"
+                            >
+                              <Trash2 className="w-4 h-4 mr-2 shrink-0" />
+                              <span className="truncate">
+                                {currentConversation.deals!.length > 1
+                                  ? `Excluir: ${d.client}`
+                                  : "Excluir negócio"}
+                              </span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </div>
 
                   {/* Histórico de mensagens */}
@@ -1495,6 +1535,19 @@ export default function ChatPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <DeleteDealDialog
+        dealId={dealParaExcluir?.id ?? null}
+        dealName={dealParaExcluir?.client}
+        open={dealParaExcluir !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) setDealParaExcluir(null)
+        }}
+        onDeleted={() => {
+          // Recarrega a conversa pra o selo e o menu refletirem a exclusao.
+          if (selectedId != null) void fetchConversation(selectedId)
+        }}
+      />
     </div>
   )
 }

@@ -276,6 +276,30 @@ export function createDealRoutes(dealService: DealService): Router {
     }
   })
 
+  /**
+   * O que será destruído se este negócio for apagado. Só leitura — a tela
+   * chama antes de abrir a confirmação. Ver countDeleteImpact no repositório
+   * pro porquê: o DELETE cascateia em propostas, vendas e contratos.
+   */
+  router.get('/:id/delete-impact', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const accountId = req.user!.accountId
+      const id = parseInt(req.params.id)
+      if (Number.isNaN(id)) {
+        res.status(400).json({ error: 'Invalid deal id' })
+        return
+      }
+      res.json(await dealService.getDeleteImpact(accountId, id))
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Deal not found') {
+        res.status(404).json({ error: 'Deal not found' })
+        return
+      }
+      console.error('Error in delete-impact route:', error)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  })
+
   router.delete('/:id', authenticateToken, requireAccount, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const accountId = req.user!.accountId

@@ -516,6 +516,12 @@ export interface ConversationWithDetails extends Conversation {
   has_deal?: boolean
   /** Contato tem negocio criado, em funil ou nao (regra de visibilidade do gestor). */
   deal_exists?: boolean
+  /**
+   * Os negocios em funil deste contato. So no detalhe da conversa. Existe pra
+   * a tela poder AGIR sobre o negocio (excluir) e nao so mostrar o selo —
+   * has_deal e derivado desta lista.
+   */
+  deals?: Array<{ id: number; client: string; status: string; gsv: string | null }>
 }
 
 export type MessageDirection = 'inbound' | 'outbound'
