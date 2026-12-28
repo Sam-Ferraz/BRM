@@ -717,9 +717,14 @@ function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, 
               árvore de COMPONENTES, não pela DOM, então o clique num item daqui
               chega no Card mesmo o menu estando num portal — e o editor abria
               por cima. Barrar no Content cobre todos os itens de uma vez. */}
+          {/* max-h + overflow-y: a lista "Mover para" cresce com o numero de
+              fases, e o menu passava do rodape da janela. O item que ficava
+              embaixo (Excluir) simplesmente nao aparecia — nem dava pra rolar,
+              porque a base do componente so tem overflow-hidden. A var do
+              Radix da a altura que sobra ate a borda da viewport. */}
           <DropdownMenuContent
             align="end"
-            className="w-52"
+            className="w-52 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <DropdownMenuItem onClick={onEdit}>
@@ -732,6 +737,14 @@ function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, 
                 Transferir para...
               </DropdownMenuItem>
             )}
+            {/* Excluir fica no grupo de cima, junto das outras acoes do card.
+                No fim da lista ele caia fora da tela e o usuario nao achava. */}
+            {onDelete && (
+              <DropdownMenuItem onClick={onDelete} className="text-red-600 focus:text-red-600">
+                <Trash2 className="w-3.5 h-3.5 mr-2" />
+                Excluir negócio
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs">Mover para</DropdownMenuLabel>
             {PHASES.filter((p) => STATUS_TO_PHASE[deal.status] !== p.key).map((p) => (
@@ -739,16 +752,6 @@ function DealCard({ deal, isDragging, onDragStart, onDragEnd, onEdit, onMoveTo, 
                 {p.label}
               </DropdownMenuItem>
             ))}
-            {/* Destrutivo no fim e separado do resto — e o item que nao tem volta. */}
-            {onDelete && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onDelete} className="text-red-600 focus:text-red-600">
-                  <Trash2 className="w-3.5 h-3.5 mr-2" />
-                  Excluir negócio
-                </DropdownMenuItem>
-              </>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
