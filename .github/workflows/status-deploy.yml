@@ -69,7 +69,20 @@ jobs:
           fi
 
           QTD=$(git rev-list --count "$ULTIMA_TAG"..HEAD)
-          QUANDO=$(git log -1 --format=%cd --date=format:'%d/%m/%Y às %H:%M' "$ULTIMA_TAG")
+
+          # O horário do DEPLOY está no nome da tag (prod-YYYYMMDDHHMMSS, em
+          # UTC — ver o step "Cria tag" do deploy-production.yml). Usar a data
+          # do commit aqui seria errado: promover um commit de três dias atrás
+          # faria o painel dizer "último deploy há três dias", que é falso.
+          TS="${ULTIMA_TAG#prod-}"
+          if [ ${#TS} -eq 14 ] && [ -z "$(printf '%s' "$TS" | tr -d '0-9')" ]; then
+            ISO="${TS:0:4}-${TS:4:2}-${TS:6:2} ${TS:8:2}:${TS:10:2}:${TS:12:2} UTC"
+            # TZ=America/Sao_Paulo no env do step faz a conversão pro horário local.
+            QUANDO=$(date -d "$ISO" '+%d/%m/%Y às %H:%M')
+          else
+            # Tag fora do padrão (criada à mão?) — cai na data do commit.
+            QUANDO=$(git log -1 --format=%cd --date=format:'%d/%m/%Y às %H:%M' "$ULTIMA_TAG")
+          fi
 
           if [ "$QTD" -eq 0 ]; then
             TITULO="🟢 Produção em dia com a QA"
